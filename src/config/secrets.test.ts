@@ -50,6 +50,6 @@ describe("readSecret", () => {
     });
 
     it("throws when neither the file nor the env var exists", () => {
-        expect(() => readSecret(NAME, ENV_VAR, dir)).toThrow(/missing/i);
+        expect(() => readSecret(NAME, ENV_VAR, dir)).toThrow(/not found/i);
     });
 });
