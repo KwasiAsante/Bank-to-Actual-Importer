@@ -1,0 +1,9 @@
+banks:
+  - name: simplii            # which bank parser to use
+    actualAccountId: ""      # the Actual account to import into
+    dateFormat: "MM/DD/YYYY"
+    columns:
+      date: "Date"
+      description: "Transaction Details"
+      fundsOut: "Funds Out"
+      fundsIn: "Funds In"
