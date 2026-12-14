@@ -1,9 +1,30 @@
+# Copy this file to config.yml and fill in your values.
+# Secrets do NOT go here: the Simplii card number and password, and the Actual
+# password, live in Docker secret files (secrets/). Server URLs, sync ID, ntfy
+# and healthcheck URLs, and the schedule come from environment variables (.env).
+
 banks:
-  - name: simplii            # which bank parser to use
-    actualAccountId: ""      # the Actual account to import into
-    dateFormat: "MM/DD/YYYY"
-    columns:
-      date: "Date"
-      description: "Transaction Details"
-      fundsOut: "Funds Out"
-      fundsIn: "Funds In"
+  - name: simplii              # which bank provider to use
+
+    # First-run start date (YYYY-MM-DD). Used only when an account has no
+    # transactions in Actual yet. Simplii keeps at most 13 months of history.
+    startDate: "2026-01-01"
+
+    # Days to re-fetch before the latest transaction already in Actual.
+    # Duplicates are skipped by imported_id, so overlap is safe.
+    overlapDays: 7
+
+    # Where Simplii sends the one-time verification code (OTVC): SMS or EMAIL.
+    otvcChannel: SMS
+
+    # Simplii accounts to import, keyed by the last 4 digits of the account number.
+    # Accounts not listed here (e.g. line of credit, USD savings) are skipped.
+    accounts:
+      - last4: "0000"
+        actualAccount: ""      # Actual account name, e.g. "Chequing"
+      - last4: "0000"
+        actualAccount: ""      # e.g. "High Interest Savings"
+      - last4: "0000"
+        actualAccount: ""      # e.g. "TFSA"
+      - last4: "0000"
+        actualAccount: ""      # e.g. "Cash Back Visa"
