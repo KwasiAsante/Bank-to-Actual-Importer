@@ -20,7 +20,7 @@ A self-hosted Docker service that signs in to Simplii Financial on a schedule, p
 - Pending (unposted) transactions.
 - Writing anything to Simplii: the tool is read-only.
 
-**How it will be built:** in Learning Mode. The owner writes the code; Claude guides one step at a time (Phases and milestones, below).
+**How it will be built:** in Learning Mode unless said otherwise. The owner writes the code; Claude guides one step at a time (Phases and milestones, below).
 
 ## Recon findings: Simplii web API
 
