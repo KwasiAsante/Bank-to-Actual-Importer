@@ -109,7 +109,7 @@ The session manager (highlighted) is the only part that touches Simplii's sign-i
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Language | Node.js 20 + TypeScript | `@actual-app/api` is a Node package |
+| Language | Node.js 22+ with TypeScript | `@actual-app/api` is a Node package |
 | Browser automation | Playwright (Chromium), persisted context | Sign-in and code screens need a real browser |
 | HTTP | Native `fetch` with the session token | The JSON API works from a script |
 | Actual | `@actual-app/api`, pinned to the server's version | Official client; dedup via `importTransactions` |
@@ -171,7 +171,7 @@ The importer runs as one container beside the existing Actual container on the L
 
 ### Deployment
 
-- Image based on the official Playwright image (Chromium included), Node 20+.
+- Image based on the official Playwright image (Chromium included), Node 22+ (`@actual-app/api` 26.12.0 requires Node >= 22).
 - `docker-compose.yml` service `simplii-importer` on the same network as `actual`; volumes for `browser-profile/` and `state/` (run history in SQLite).
 - Commands: `run` (scheduled), `run --dry-run` (fetch and print, no import), `login` (interactive first sign-in to register the device), `status`.
 
@@ -240,7 +240,7 @@ The project ships in four phases, and each ends with a working product. Phase 1 
 
 **MVP:** call POST /imports (or one command), sign in yourself in the browser window it opens, and every new transaction for the four accounts lands in Actual with no duplicates.
 
-1. **Project setup.** Node 20 + TypeScript repo, ESLint, `.env.example`, `config.yml` schema, Docker secrets layout, `.gitignore` for secrets and the profile.
+1. **Project setup.** Node 22+ and TypeScript repo, ESLint, `.env.example`, `config.yml` schema, Docker secrets layout, `.gitignore` for secrets and the profile.
 2. **Manual-assist sign-in.** Playwright opens Simplii headed with a persisted profile; you sign in; the script reads the session token and calls GET `/accounts`. Log how often a code is asked for.
 3. **Simplii API client.** Typed functions for sessions, accounts and paged transactions, with retries and masked logging; `--dry-run` prints a week of transactions.
 4. **Transform and IDs.** Map JSON to Actual transactions (amount in cents, payee, notes, `imported_id`); unit tests built from the recon samples.
