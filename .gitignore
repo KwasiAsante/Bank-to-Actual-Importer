@@ -163,3 +163,10 @@ vite.config.ts.timestamp-*
 # Local History
 .history/
 config.yml
+
+# Importer runtime data (browser profile holds a live device identity; state and Actual cache hold financial data)
+browser-profile/
+state/
+actual-data/
+*.sqlite
+*.sqlite-*

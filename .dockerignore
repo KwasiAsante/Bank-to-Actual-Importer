@@ -1,0 +1,19 @@
+# Secrets and local config: never bake into the image
+secrets/
+.env
+.env.*
+config.yml
+
+# Runtime data
+browser-profile/
+state/
+actual-data/
+*.sqlite
+*.sqlite-*
+
+# Build and dev artifacts
+node_modules/
+dist/
+coverage/
+.git/
+.history/
