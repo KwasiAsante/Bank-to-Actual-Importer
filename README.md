@@ -22,6 +22,15 @@ npm ci          # install the exact versions in package-lock.json
 npm test        # all tests run offline; no config or secrets needed
 ```
 
+Install the Chromium build that Playwright drives (used to sign in to Simplii):
+
+```sh
+npx playwright install chromium               # Windows, macOS
+npx playwright install --with-deps chromium   # Linux: also installs the system libraries Chromium needs
+```
+
+Without it, `npm test` still passes; the one test that starts a real browser is skipped. ([Playwright docs](https://playwright.dev/docs/browsers#install-system-dependencies))
+
 Then set up your local configuration:
 
 ```sh
@@ -73,7 +82,7 @@ Blank values (`KEY=`) count as unset, so the default applies. A variable set in 
 | `ACTUAL_SYNC_ID` | **required** | Budget to import into |
 | `ACTUAL_DATA_DIR` | `./actual-data` | Where the Actual API caches budget data |
 | `CONFIG_PATH` | `./config.yml` | Path to `config.yml` |
-| `BROWSER_PROFILE_DIR` | `./browser-profile` | Saved browser profile for Simplii sign-in |
+| `BROWSER_PROFILE_DIR` | `./browser-profile` | Saved browser profile for Simplii sign-in. Its own folder, never your everyday Chrome profile; only one browser can use it at a time. |
 | `STATE_DIR` | `./state` | Run history |
 | `HOST` | `127.0.0.1` | Address the Control API listens on. Use a LAN/Tailscale address, or `0.0.0.0` inside Docker. Never expose it to the internet. |
 | `PORT` | `3000` | Control API port |
