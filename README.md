@@ -1,2 +1,159 @@
 # Bank-to-Actual-Importer
-This application allows a user to import bank transactions from banks (Simplii. CIBC, RBC, etc) into Actual Budget
+
+A self-hosted service that signs in to your bank, pulls new transactions and imports them into a self-hosted [Actual Budget](https://actualbudget.org/), without duplicates. Simplii Financial is the first supported bank; others are planned.
+
+> **Status: phase 1 in progress.** Configuration, secrets, logging and the command line are in place. The commands themselves (`run`, `login`, `status`, `serve`) are placeholders that say "not implemented yet" until their milestones land. Progress: [milestones](https://github.com/KwasiAsante/Bank-to-Actual-Importer/milestones).
+
+The full design is in the [project spec](docs/Simplii%20to%20Actual%20Budget%20auto-importer%20project%20spec.md).
+
+## Prerequisites
+
+- **Node.js 22.12 or newer** (`.nvmrc` pins the version used for development, currently 24). `@actual-app/api` needs Node 22+.
+- **npm** (comes with Node).
+- **An Actual Budget server, version 26.12.0.** `@actual-app/api` is pinned to the same version; a mismatch stops budgets from opening. A *copy* of your budget is recommended while developing.
+- **A Simplii Financial online banking account** (for the import itself, not for running the tests).
+
+## Quick start (development)
+
+```sh
+git clone https://github.com/KwasiAsante/Bank-to-Actual-Importer.git
+cd Bank-to-Actual-Importer
+npm ci          # install the exact versions in package-lock.json
+npm test        # all tests run offline; no config or secrets needed
+```
+
+Then set up your local configuration:
+
+```sh
+cp .env.example .env
+cp config.example.yml config.yml
+```
+
+1. In **`.env`**, set at least:
+   - `ACTUAL_SERVER_URL`: your Actual server, e.g. `http://localhost:5006`
+   - `ACTUAL_SYNC_ID`: in Actual, *Settings → Show advanced settings → Sync ID*
+   - `ACTUAL_PASSWORD`: the password you use to log in to the Actual server
+2. In **`config.yml`**, map each Simplii account (last 4 digits of the account number) to the Actual account it imports into. Delete the example entries you don't use: every entry needs real values. Accounts not listed are skipped.
+3. Check it loads:
+
+   ```sh
+   npm run cli -- status
+   ```
+
+   A configuration problem prints `Startup failed:` and what to fix. A working setup currently logs a JSON line with `"msg":"status is not implemented yet"` (and exits 1, as every placeholder command does).
+
+## Configuration
+
+Settings come from three places:
+
+| What | Where | Example |
+| --- | --- | --- |
+| Accounts, start date, overlap, code channel | `config.yml` | see [config.example.yml](config.example.yml) |
+| Server URLs, paths, port, log level | environment variables (`.env` locally) | see [.env.example](.env.example) |
+| Passwords, card number, API key | Docker secret files, or env vars locally | see [Secrets](#secrets) |
+
+### `config.yml`
+
+| Field | Meaning |
+| --- | --- |
+| `banks[].name` | Bank provider: `simplii` |
+| `banks[].startDate` | First-run start date (`YYYY-MM-DD`), used when an account has nothing in Actual yet. Simplii keeps 13 months. |
+| `banks[].overlapDays` | Days re-fetched before the newest transaction already in Actual (default `7`). Safe: duplicates are skipped. |
+| `banks[].otvcChannel` | Where Simplii sends the verification code: `SMS` or `EMAIL` |
+| `banks[].accounts[].last4` | Last 4 digits of the Simplii account number, quoted (`"7993"`) |
+| `banks[].accounts[].actualAccount` | Name of the Actual account to import into |
+
+### Environment variables
+
+Blank values (`KEY=`) count as unset, so the default applies. A variable set in your real environment wins over `.env`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ACTUAL_SERVER_URL` | **required** | Actual server URL (http or https) |
+| `ACTUAL_SYNC_ID` | **required** | Budget to import into |
+| `ACTUAL_DATA_DIR` | `./actual-data` | Where the Actual API caches budget data |
+| `CONFIG_PATH` | `./config.yml` | Path to `config.yml` |
+| `BROWSER_PROFILE_DIR` | `./browser-profile` | Saved browser profile for Simplii sign-in |
+| `STATE_DIR` | `./state` | Run history |
+| `HOST` | `127.0.0.1` | Address the Control API listens on. Use a LAN/Tailscale address, or `0.0.0.0` inside Docker. Never expose it to the internet. |
+| `PORT` | `3000` | Control API port |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
+
+### Secrets
+
+| Secret file | Env var (local dev) | Needed for |
+| --- | --- | --- |
+| `actual_password` | `ACTUAL_PASSWORD` | Always |
+| `actual_encryption_password` | `ACTUAL_ENCRYPTION_PASSWORD` | Only if your budget uses end-to-end encryption |
+| `api_key` | `API_KEY` | The `serve` command (Control API) |
+| `simplii_card` | `SIMPLII_CARD` | Automated sign-in (phase 2) |
+| `simplii_password` | `SIMPLII_PASSWORD` | Automated sign-in (phase 2) |
+
+The app reads each secret from `/run/secrets/<secret file>` and falls back to the env var. A secret file wins over its env var.
+
+- **Local development:** put secrets in `.env`. The `secrets/` folder is *not* read outside Docker.
+- **Docker:** put each secret in `secrets/<name>.txt` (readable only by you, e.g. `chmod 400`). Compose mounts it at `/run/secrets/<name>`, named after the secret, not the file ([Docker docs](https://docs.docker.com/compose/how-tos/use-secrets/)):
+
+  ```yaml
+  services:
+    simplii-importer:
+      secrets: [actual_password, api_key]
+  secrets:
+    actual_password:
+      file: ./secrets/actual_password.txt
+    api_key:
+      file: ./secrets/api_key.txt
+  ```
+
+## Commands
+
+```sh
+npm run cli -- <command>
+```
+
+| Command | Does | Status |
+| --- | --- | --- |
+| `run` | Import new transactions into Actual | placeholder until P1.6 |
+| `run --dry-run` | Fetch and show what would be imported; change nothing | placeholder until P1.3 |
+| `login` | Open a browser to sign in to Simplii and register this device | placeholder until P1.2 |
+| `status` | Show the result of the last run | placeholder until P1.6 |
+| `serve` | Start the Control API (needs `api_key`) | placeholder until P1.7 |
+| `help` | Show usage | works |
+
+Exit codes: `0` success, `1` failure (configuration error or failed command), `2` bad command line.
+
+After `npm run build`, the same commands run with `npm start -- <command>` (compiled `dist/`).
+
+## Development
+
+| Script | Does |
+| --- | --- |
+| `npm test` | Run the tests once (Vitest) |
+| `npm run test:watch` | Re-run tests on change |
+| `npm run coverage` | Tests with a coverage report |
+| `npm run lint` / `npm run lint:fix` | ESLint |
+| `npm run typecheck` | TypeScript without emitting files |
+| `npm run build` | Compile to `dist/` |
+| `npm run cli -- <command>` | Run a command once from source (loads `.env`) |
+| `npm run dev -- <command>` | Same, but restarts on file changes |
+
+**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck and tests on the `.nvmrc` Node version and on Node 22.12; both checks must pass before a PR can merge.
+
+## Never commit these
+
+They hold credentials, a live device identity or financial data. All are already in `.gitignore`; keep it that way.
+
+| Path | Holds |
+| --- | --- |
+| `.env`, `.env.*` (except `.env.example`) | Local settings and secrets |
+| `config.yml` | Your account mapping |
+| `secrets/*` (except `.gitkeep`) | Docker secret files |
+| `browser-profile/` | Saved Simplii browser session: treat it like a password |
+| `state/`, `*.sqlite*` | Run history |
+| `actual-data/` | Cached copy of your budget |
+
+## Security
+
+- Credentials stay on your own server: in Docker secret files or your local `.env`, never in the repo or the image.
+- Logs mask card and account numbers to their last 4 digits and never print passwords, tokens or codes.
+- The importer only reads from the bank. It never makes transfers, payments or setting changes.
