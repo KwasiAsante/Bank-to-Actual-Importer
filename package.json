@@ -9,6 +9,7 @@
     "coverage": "vitest run --coverage",
     "build": "tsc",
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "cli": "tsx --env-file-if-exists=.env src/index.ts",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
