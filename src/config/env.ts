@@ -23,7 +23,7 @@ export const EnvSchema = z.object({
     ACTUAL_SERVER_URL: optionalBlank(
         z.url({ protocol: /^https?$/, error: "must be an http(s) URL, e.g. http://actual:5006" }),
     ),
-    ACTUAL_SYNC_ID: optionalBlank(required("Sync ID from Actual's Settings → Advanced")),
+    ACTUAL_SYNC_ID: optionalBlank(required("Sync ID from Actual's Settings → Show advanced settings")),
     ACTUAL_DATA_DIR: optionalBlank(z.string().default("./actual-data")),
 
     // Files and folders
