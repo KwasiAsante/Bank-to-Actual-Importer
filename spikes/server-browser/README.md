@@ -19,7 +19,7 @@ The proof extension only reads. After you sign in, it shows counts, HTTP statuse
 | Where | Date | `POST /sessions` | Extension |
 | --- | --- | --- | --- |
 | Dev PC, Docker Desktop (Windows) | Dec 17, 2026 | 401, then the code page | 7 accounts, 82 transactions (30 days) |
-| Server (Ubuntu 22.04, Docker 29.10) | — | — | — |
+| Server (Ubuntu 22.04, Docker 29.10) | Dec 17, 2026 | Signed in (code page passed) | 7 accounts, 85 transactions (30 days) |
 
 ## Run it on the server
 
