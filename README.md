@@ -8,7 +8,7 @@ The full design is in the [project spec](docs/Simplii%20to%20Actual%20Budget%20a
 
 ## Prerequisites
 
-- **Node.js 22.14 or newer** (`.nvmrc` pins the version used for development, currently 24). `@actual-app/api` stores its data with better-sqlite3, which needs Node-API 10: on Node 22.12 and 22.13 it crashes when it opens a database.
+- **Node.js 24 or newer** (`.nvmrc` pins the exact version used for development and CI). Node 22 is not supported: it reaches end-of-life in April 2027, and on 22.12 and 22.13 `@actual-app/api`'s database driver (better-sqlite3) crashes.
 - **npm** (comes with Node).
 - **An Actual Budget server, version 26.12.0.** `@actual-app/api` is pinned to the same version; a mismatch stops budgets from opening. A *copy* of your budget is recommended while developing.
 - **A Simplii Financial online banking account** (for the import itself, not for running the tests).
@@ -146,7 +146,7 @@ After `npm run build`, the same commands run with `npm start -- <command>` (comp
 | `npm run cli -- <command>` | Run a command once from source (loads `.env`) |
 | `npm run dev -- <command>` | Same, but restarts on file changes |
 
-**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck and tests on the `.nvmrc` Node version and on Node 22.14; both checks must pass before a PR can merge.
+**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck and tests on the `.nvmrc` Node version; the check must pass before a PR can merge.
 
 ## Never commit these
 
