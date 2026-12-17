@@ -49,8 +49,23 @@ export class SignInCancelledError extends Error {
     }
 }
 
+/**
+ * Simplii refused the sign-in itself (HTTP 403), which is different from a wrong password.
+ * Seen on Dec 16, 2026 when signing in from a Playwright-controlled browser: most likely
+ * Simplii's bot protection. Waiting longer does not help, so this ends the wait at once.
+ */
+export class SignInRefusedError extends Error {
+    override readonly name = "SignInRefusedError";
+    constructor(readonly status: number) {
+        super(
+            `Simplii refused the sign-in (HTTP ${status}). It may be blocking automated browsers; ` +
+                "check that signing in works in your everyday browser.",
+        );
+    }
+}
+
 /** What one network response tells us about the sign-in. */
-export type SignInSignal = "otvc" | "signed-in" | null;
+export type SignInSignal = "otvc" | "signed-in" | "refused" | null;
 
 export interface ResponseFacts {
     method: string;
@@ -63,7 +78,8 @@ export interface ResponseFacts {
 /**
  * Reads the sign-in state from Simplii's JSON API traffic (spec → Endpoints observed),
  * which is steadier than the page's layout:
- * - POST `/ebm-anp/api/v1/json/sessions`: 2xx = signed in; 401 with a token = a code is needed.
+ * - POST `/ebm-anp/api/v1/json/sessions`: 2xx = signed in; 401 with a token = a code is needed;
+ *   403 = Simplii refused the sign-in outright.
  * - `/ebm-anp/api/v2/json/otvcchannel`: the person is choosing where to get the code.
  * - `/ebm-anp/api/v1/json/validateOtvc`: 2xx = code accepted, signed in.
  * - Any 2xx from the account API `/ebm-ai/api/` only happens once signed in.
@@ -82,6 +98,7 @@ export function classifyResponse(facts: ResponseFacts, origin: string): SignInSi
     const ok = facts.status >= 200 && facts.status < 300;
     if (path.endsWith("/ebm-anp/api/v1/json/sessions") && facts.method === "POST") {
         if (ok) return "signed-in";
+        if (facts.status === 403) return "refused";
         // A wrong password is also refused; only a refusal that hands out a token means "code needed".
         return facts.status === 401 && facts.hasAuthToken ? "otvc" : null;
     }
@@ -105,8 +122,8 @@ function factsOf(response: Response): ResponseFacts {
  * verification code are typed by them, in the window). Resolves once signed in and the
  * session token is in `sessionStorage`; the token itself is not read here (see #13).
  *
- * Throws SignInTimeoutError if sign-in is not finished in time, and SignInCancelledError
- * if the window is closed first.
+ * Throws SignInTimeoutError if sign-in is not finished in time, SignInCancelledError
+ * if the window is closed first, and SignInRefusedError if Simplii refuses the sign-in.
  */
 export async function waitForManualSignIn(page: Page, options: WaitForSignInOptions = {}): Promise<SignInResult> {
     const { timeoutMs = DEFAULT_SIGN_IN_TIMEOUT_MS, signOnUrl = SIGN_ON_URL, now = Date.now } = options;
@@ -114,14 +131,20 @@ export async function waitForManualSignIn(page: Page, options: WaitForSignInOpti
     const started = now();
     let otvcRequested = false;
 
-    let settle!: (outcome: "signed-in" | "closed" | "timeout") => void;
-    const outcome = new Promise<"signed-in" | "closed" | "timeout">((resolve) => {
+    type Outcome = "signed-in" | "refused" | "closed" | "timeout";
+    let refusedStatus = 0;
+    let settle!: (outcome: Outcome) => void;
+    const outcome = new Promise<Outcome>((resolve) => {
         settle = resolve;
     });
     const onResponse = (response: Response): void => {
         const signal = classifyResponse(factsOf(response), origin);
         if (signal === "otvc") otvcRequested = true;
         else if (signal === "signed-in") settle("signed-in");
+        else if (signal === "refused") {
+            refusedStatus = response.status();
+            settle("refused");
+        }
     };
     const onClose = (): void => settle("closed");
 
@@ -142,6 +165,7 @@ export async function waitForManualSignIn(page: Page, options: WaitForSignInOpti
         const result = await outcome;
         if (result === "timeout") throw new SignInTimeoutError(timeoutMs, otvcRequested);
         if (result === "closed") throw new SignInCancelledError(otvcRequested);
+        if (result === "refused") throw new SignInRefusedError(refusedStatus);
 
         try {
             await page.waitForFunction(

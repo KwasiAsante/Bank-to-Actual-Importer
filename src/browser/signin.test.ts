@@ -12,6 +12,7 @@ import {
     SESSION_TOKEN_KEY,
     SIGN_ON_URL,
     SignInCancelledError,
+    SignInRefusedError,
     SignInTimeoutError,
     waitForManualSignIn,
     type ResponseFacts,
@@ -37,6 +38,12 @@ describe("classifyResponse", () => {
 
     it("ignores a 401 POST /sessions without a token (e.g. a wrong password)", () => {
         expect(classifyResponse(facts("/ebm-anp/api/v1/json/sessions", 401, { method: "POST" }), ORIGIN)).toBeNull();
+    });
+
+    it("treats a 403 POST /sessions as a refused sign-in", () => {
+        expect(classifyResponse(facts("/ebm-anp/api/v1/json/sessions", 403, { method: "POST" }), ORIGIN)).toBe(
+            "refused",
+        );
     });
 
     it("ignores GET /sessions (the session check, not a sign-in)", () => {
@@ -148,6 +155,19 @@ describe("waitForManualSignIn (fake page)", () => {
 
         fake.respond(facts("/ebm-ai/api/v2/json/accounts", 200));
         await expect(waiting).resolves.toMatchObject({ otvcRequested: false });
+    });
+
+    it("stops at once when Simplii refuses the sign-in (403)", async () => {
+        const fake = fakePage();
+        const waiting = waitForManualSignIn(fake.asPage);
+        await tick();
+        fake.respond(facts("/ebm-anp/api/v1/json/sessions", 403, { method: "POST" }));
+
+        const error = await waiting.catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(SignInRefusedError);
+        expect((error as Error).message).toMatch(/Simplii refused the sign-in \(HTTP 403\)/);
+        expect(fake.page.waitForFunction).not.toHaveBeenCalled();
+        expect(fake.listenerCount()).toBe(0);
     });
 
     it("times out with a clear error if sign-in is never finished", async () => {
