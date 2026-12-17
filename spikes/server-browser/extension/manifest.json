@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Simplii proof (bank-to-actual-importer)",
+  "version": "0.0.3",
+  "description": "Throwaway proof: after you sign in to Simplii yourself, shows counts from Simplii's JSON API and compares request headers. Shows no token or account numbers and sends nothing anywhere.",
+  "permissions": ["webRequest", "storage"],
+  "host_permissions": ["https://online.simplii.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://online.simplii.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
