@@ -1,0 +1,19 @@
+# Server browser spike. Run from this folder:  docker compose up --build   (see README.md)
+services:
+  browser:
+    build: .
+    image: t2-browser:spike
+    # Bound to this machine only: not reachable from the LAN or the internet.
+    # Host port 6081: the server's own desktop noVNC (novnc-bridge.service) uses 6080.
+    ports:
+      - "127.0.0.1:6081:6080"
+    volumes:
+      - ./extension:/ext:ro
+      - profile:/home/browser/profile
+    shm_size: "1gb"   # Chromium needs more shared memory than Docker's 64 MB default
+    # TEST ONLY: Docker's default seccomp filter blocks the namespaces Chromium's sandbox needs.
+    # Unconfined keeps the sandbox ON (unlike --no-sandbox). Production: a narrow seccomp profile.
+    security_opt:
+      - seccomp=unconfined
+volumes:
+  profile:
