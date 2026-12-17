@@ -27,9 +27,10 @@ jobs:
           # The version used for development and Docker.
           - label: .nvmrc
             node-version-file: .nvmrc
-          # The minimum in package.json "engines" (@actual-app/api needs Node >= 22).
-          - label: "22.12"
-            node-version: "22.12"
+          # The minimum in package.json "engines": better-sqlite3 (used by @actual-app/api)
+          # needs Node-API 10, which Node 22 has from 22.14.0.
+          - label: "22.14"
+            node-version: "22.14"
     steps:
       - uses: actions/checkout@v7
 
