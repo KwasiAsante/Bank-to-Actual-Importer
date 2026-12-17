@@ -29,14 +29,14 @@ cd spikes/server-browser
 docker compose up --build
 ```
 
-The noVNC page listens on `127.0.0.1:6080` on the server only. Nothing is reachable from the LAN or the internet. Open it in one of two ways:
+The noVNC page listens on `127.0.0.1:6081` on the server only (6080 is taken by the server's own desktop noVNC). Nothing is reachable from the LAN or the internet. Open it in one of two ways:
 
-- **On the server's desktop:** browse to http://127.0.0.1:6080/vnc.html
+- **On the server's desktop:** browse to http://127.0.0.1:6081/vnc.html
 - **From another computer, over SSH:**
   ```sh
-  ssh -L 6080:127.0.0.1:6080 kwasi@kwasi-server
+  ssh -L 6081:127.0.0.1:6081 kwasi@kwasi-server
   ```
-  Then browse to http://127.0.0.1:6080/vnc.html on that computer.
+  Then browse to http://127.0.0.1:6081/vnc.html on that computer.
 
 Click **Connect**: Chromium is on Simplii's sign-on page.
 

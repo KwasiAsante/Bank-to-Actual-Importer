@@ -18,7 +18,7 @@ websockify --web /usr/share/novnc 6080 localhost:5900 >/dev/null 2>&1 &
 (sleep 3; numlockx on || true) &
 
 echo "Chromium version: $(chromium --version)"
-echo "Open http://127.0.0.1:6080/vnc.html and click Connect."
+echo "Open http://127.0.0.1:6081/vnc.html on the host (port set in compose.yml) and click Connect."
 
 # Plain Chromium: no remote-debugging switch. Only the proof extension is loaded.
 # --no-first-run only skips the welcome page.
