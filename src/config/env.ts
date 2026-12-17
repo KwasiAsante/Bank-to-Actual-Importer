@@ -28,7 +28,6 @@ export const EnvSchema = z.object({
 
     // Files and folders
     CONFIG_PATH: optionalBlank(z.string().default("./config.yml")),
-    BROWSER_PROFILE_DIR: optionalBlank(z.string().default("./browser-profile")),
     STATE_DIR: optionalBlank(z.string().default("./state")),
 
     // Control API: loopback by default; set HOST to a LAN/Tailscale address (or 0.0.0.0 in Docker) to expose it.
