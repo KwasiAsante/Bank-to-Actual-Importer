@@ -216,7 +216,7 @@ The Simplii card number and password are no longer configuration: the owner type
 
 ### Deployment
 
-- Importer image based on the official Node.js image, Node 22+ (`@actual-app/api` 26.12.0 requires Node >= 22); no browser in the image.
+- Importer image based on the official Node.js image, Node 24+ (`@actual-app/api` 26.12.0 requires Node >= 22; the project supports only Node 24, since Node 22 reaches end-of-life in April 2027); no browser in the image.
 - `docker-compose.yml` service `simplii-importer` on the same network as `actual`; a volume for `state/` (run history in SQLite).
 - Extension: loaded with Developer mode → "Load unpacked" in `chrome://extensions` (Chrome 137+ no longer accepts `--load-extension`), in a Chrome profile kept for banking.
 - Commands: `serve` (Control API, which the extension calls), `status`.
@@ -292,7 +292,7 @@ The project ships in four phases, and each ends with a working product. Phase 1 
 
 **MVP:** sign in to Simplii in the banking Chrome profile, and every new transaction for the four accounts lands in Actual with no duplicates.
 
-1. **Project setup.** Node 22+ and TypeScript repo, ESLint, `.env.example`, `config.yml` schema, Docker secrets layout, `.gitignore` for secrets. *(Done.)*
+1. **Project setup.** Node 24+ and TypeScript repo, ESLint, `.env.example`, `config.yml` schema, Docker secrets layout, `.gitignore` for secrets. *(Done.)*
 2. **Companion extension.** Manifest V3 extension for `online.simplii.com`: waits for sign-in, reads and parses the token, lists accounts, fetches paged transactions for a date window, keeps only the needed fields, shows progress in a small panel. Options page for the importer URL and API key.
 3. **Transform and IDs.** Map JSON to Actual transactions (amount in cents, payee, notes, `imported_id`); unit tests built from the recon samples.
 4. **Actual import.** `@actual-app/api` init, account map, `importTransactions`, balance check; first real import into a test budget copy.

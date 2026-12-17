@@ -24,12 +24,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The version used for development and Docker.
+          # The version used for development and Docker. Only Node 24 is supported
+          # (package.json "engines"), so this is the only version tested. Keep the
+          # matrix and its label: the ruleset on main requires this check by name.
           - label: .nvmrc
             node-version-file: .nvmrc
-          # The minimum in package.json "engines" (@actual-app/api needs Node >= 22).
-          - label: "22.12"
-            node-version: "22.12"
     steps:
       - uses: actions/checkout@v7
 
