@@ -1,0 +1,24 @@
+{
+  // The extension's own code: runs in Chromium, so DOM and chrome.* types, no Node.
+  // Type-check only; esbuild bundles it (extension/build.ts).
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["chrome"],
+    "noEmit": true,
+
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noUncheckedSideEffectImports": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true
+  },
+  "include": ["src"],
+  // Tests run in Node under Vitest; they are checked by tsconfig.build.json.
+  "exclude": ["src/**/*.test.ts"]
+}

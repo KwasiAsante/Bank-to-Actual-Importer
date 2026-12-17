@@ -1,0 +1,12 @@
+{
+  // The build script and the extension's tests: these run in Node, not in the browser.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "include": ["build.ts", "src/manifest.ts", "src/settings.ts", "src/**/*.test.ts"],
+  "exclude": []
+}
