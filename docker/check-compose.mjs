@@ -1,10 +1,12 @@
 // Checks the resolved compose file against the deployment rules (#74; spec: Deployment, Security):
 //   docker compose config --format json | node docker/check-compose.mjs
-import { readFileSync } from "node:fs";
 import { stdout } from "node:process";
 import process from "node:process";
 
-const config = JSON.parse(readFileSync(0, "utf8"));
+// Read stdin as a stream: readFileSync(0) can fail with EAGAIN when stdin is a non-blocking pipe.
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const config = JSON.parse(input);
 const services = config.services ?? {};
 const problems = [];
 const check = (ok, message) => {
