@@ -55,8 +55,6 @@ export function readSecret(name: string, envVar: string, dir = DEFAULT_SECRETS_D
 export const SECRET_SOURCES = {
     actualPassword: { name: "actual_password", envVar: "ACTUAL_PASSWORD" },
     actualEncryptionPassword: { name: "actual_encryption_password", envVar: "ACTUAL_ENCRYPTION_PASSWORD" },
-    simpliiCard: { name: "simplii_card", envVar: "SIMPLII_CARD" },
-    simpliiPassword: { name: "simplii_password", envVar: "SIMPLII_PASSWORD" },
     apiKey: { name: "api_key", envVar: "API_KEY" },
 } as const;
 
@@ -66,14 +64,12 @@ export type SecretKey = keyof typeof SECRET_SOURCES;
  * All secrets, loaded once at startup.
  * - `actualPassword` is needed by every command, so it is required here.
  * - The rest may be undefined here and required where they are used, with `requireSecret`:
- *   `apiKey` by the Control API server, `simpliiCard`/`simpliiPassword` by automated
- *   sign-in (phase 2), `actualEncryptionPassword` only for end-to-end encrypted budgets.
+ *   `apiKey` by the Control API server, `actualEncryptionPassword` only for end-to-end
+ *   encrypted budgets.
  */
 export interface Secrets {
     actualPassword: string;
     actualEncryptionPassword: string | undefined;
-    simpliiCard: string | undefined;
-    simpliiPassword: string | undefined;
     apiKey: string | undefined;
 }
 
@@ -85,8 +81,6 @@ export function loadSecrets(dir = DEFAULT_SECRETS_DIR): Secrets {
     return {
         actualPassword: readSecret(name, envVar, dir),
         actualEncryptionPassword: read("actualEncryptionPassword"),
-        simpliiCard: read("simpliiCard"),
-        simpliiPassword: read("simpliiPassword"),
         apiKey: read("apiKey"),
     };
 }

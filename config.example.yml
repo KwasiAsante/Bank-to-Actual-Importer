@@ -14,9 +14,6 @@ banks:
     # Duplicates are skipped by imported_id, so overlap is safe.
     overlapDays: 7
 
-    # Where Simplii sends the one-time verification code (OTVC): SMS or EMAIL.
-    otvcChannel: SMS
-
     # Simplii accounts to import, keyed by the last 4 digits of the account number.
     # Accounts not listed here (e.g. line of credit, USD savings) are skipped.
     accounts:
