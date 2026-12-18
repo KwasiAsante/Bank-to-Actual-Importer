@@ -4,7 +4,8 @@
 import type { ContentMessage } from "./messages.js";
 import { isAccountsApp, NotSignedInError, SessionToken, TokenFormatError, waitForSessionToken } from "./session-token.js";
 import { createSimpliiClient, SimpliiError } from "./simplii-client.js";
-import { describeAccounts, fetchAccounts } from "./accounts.js";
+import { describeAccounts, fetchAccounts, last4Of, matchAccounts } from "./accounts.js";
+import { fetchTransactions, sameTransactions } from "./transactions.js";
 
 const LOG = "[simplii-importer]";
 
@@ -56,10 +57,44 @@ async function checkConnection(): Promise<void> {
     try {
         const accounts = await fetchAccounts(simplii);
         console.info(`${LOG} Simplii accounts (${accounts.length}):\n  ${describeAccounts(accounts).join("\n  ")}`);
+        await compareChunking(accounts);
     } catch (error) {
         if (!(error instanceof SimpliiError)) throw error;
-        console.warn(`${LOG} Simplii accounts check failed: ${error.message}`);
+        console.warn(`${LOG} Simplii check failed: ${error.message}`);
     }
+}
+
+/**
+ * A read-only check of the paged fetch (#24) until sync rounds arrive (P1.7): for each
+ * downloadable account, fetches the last 30 days with `weekly` and with `all` chunking
+ * and logs only the counts and whether the two agree. Nothing is kept or sent.
+ */
+async function compareChunking(accounts: Awaited<ReturnType<typeof fetchAccounts>>): Promise<void> {
+    const { matched } = matchAccounts(accounts, accounts.map((account) => last4Of(account.number)));
+    const today = new Date();
+    const from = new Date(today.getTime() - 29 * 86_400_000);
+    const range = { from: localDay(from), to: localDay(today) };
+    const lines: string[] = [];
+    for (const account of matched) {
+        try {
+            const weekly = await fetchTransactions(simplii, account.id, range, "weekly");
+            const all = await fetchTransactions(simplii, account.id, range, "all");
+            const same = sameTransactions(weekly.transactions, all.transactions);
+            lines.push(
+                `${account.last4}: weekly ${weekly.transactions.length} (${weekly.pages} calls, ${weekly.emptyWindows} empty), ` +
+                    `all ${all.transactions.length} (${all.pages} calls, ${all.emptyWindows} empty): ${same ? "same" : "DIFFERENT"}`,
+            );
+        } catch (error) {
+            if (!(error instanceof SimpliiError)) throw error;
+            lines.push(`${account.last4}: failed: ${error.message}`);
+        }
+    }
+    console.info(`${LOG} transactions ${range.from} to ${range.to}:\n  ${lines.join("\n  ")}`);
+}
+
+/** The browser's local date as YYYY-MM-DD. */
+function localDay(date: Date): string {
+    return date.toLocaleDateString("en-CA");
 }
 
 void start();
