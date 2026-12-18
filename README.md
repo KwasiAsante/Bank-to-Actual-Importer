@@ -1,6 +1,6 @@
 # Bank-to-Actual-Importer
 
-A self-hosted service that signs in to your bank, pulls new transactions and imports them into a self-hosted [Actual Budget](https://actualbudget.org/), without duplicates. Simplii Financial is the first supported bank; others are planned.
+A self-hosted service that, after you sign in to your bank yourself in its browser, pulls new transactions and imports them into a self-hosted [Actual Budget](https://actualbudget.org/), without duplicates. Simplii Financial is the first supported bank; others are planned.
 
 > **Status: phase 1 in progress.** Configuration, secrets, logging and the command line are in place. The commands themselves (`run`, `status`, `serve`) are placeholders that say "not implemented yet" until their milestones land. Progress: [milestones](https://github.com/KwasiAsante/Bank-to-Actual-Importer/milestones).
 
