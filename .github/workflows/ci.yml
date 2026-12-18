@@ -50,6 +50,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # The committed seccomp profile must be exactly what the generator makes.
+      - run: node docker/browser/seccomp/make-profile.mjs && git diff --exit-code docker/browser/seccomp/chromium.json
       # Built only, never pushed: the image is built on the server from this repo.
       - run: docker build -f docker/browser/Dockerfile -t simplii-browser .
       - run: sh docker/browser/smoke-test.sh simplii-browser
