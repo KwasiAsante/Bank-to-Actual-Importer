@@ -18,7 +18,7 @@
     "moduleDetection": "force",
     "skipLibCheck": true
   },
-  "include": ["src"],
+  "include": ["src", "../src/shared"],
   // Tests run in Node under Vitest; they are checked by tsconfig.build.json.
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "../src/shared/**/*.test.ts"]
 }
