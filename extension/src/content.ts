@@ -7,6 +7,7 @@ import { createSimpliiClient, SimpliiError } from "./simplii-client.js";
 import { describeAccounts, fetchAccounts, last4Of, matchAccounts } from "./accounts.js";
 import { fetchTransactions } from "./transactions.js";
 import { type AccountTransactions, buildImportRequest, ImportBodyError } from "./import-body.js";
+import { finishRound } from "./round-end.js";
 
 const LOG = "[simplii-importer]";
 
@@ -32,6 +33,8 @@ async function start(): Promise<void> {
         if (__DEV_TOOLS__) {
             const { addCaptureButton } = await import("./dev/capture.js");
             addCaptureButton(simplii, LOG);
+            const { addDevButton } = await import("./dev/button.js");
+            addDevButton("Test round and sign out (dev)", 1, testRoundAndSignOut);
         }
     } catch (error) {
         if (error instanceof NotSignedInError || error instanceof TokenFormatError) {
@@ -92,6 +95,31 @@ async function checkImportBody(accounts: Awaited<ReturnType<typeof fetchAccounts
         if (!(error instanceof ImportBodyError)) throw error;
         console.warn(`${LOG} import body refused: ${error.message}`);
     }
+}
+
+/**
+ * Ends this round: signs out of Simplii with the page's own sign-out call, then drops the
+ * token and tells the service worker. A failed sign-out is logged; it never replaces the
+ * round's own result.
+ */
+function endRound<T>(work: () => Promise<T>) {
+    return finishRound(work, {
+        endSession: () => simplii.endSession(),
+        warn: (message) => console.warn(`${LOG} ${message}`),
+        afterEnd: (session) => {
+            sessionToken.clear();
+            tell({ type: "session-ended", ended: session.ended });
+        },
+    });
+}
+
+/** Development builds only, until sync rounds arrive (P1.7): a whole round's shape, ending in sign-out. */
+async function testRoundAndSignOut(): Promise<string> {
+    const outcome = await endRound(async () => checkImportBody(await fetchAccounts(simplii)));
+    const result = outcome.ok ? "round done" : `round failed: ${outcome.error instanceof Error ? outcome.error.message : "unknown error"}`;
+    const session = outcome.session.ended ? `signed out (${outcome.session.how})` : "sign-out FAILED";
+    console.info(`${LOG} test round: ${result}; ${session}. Reload the page: Simplii should ask you to sign in.`);
+    return outcome.session.ended ? "Signed out: reload the page" : "Sign-out failed: see console";
 }
 
 /** The browser's local date as YYYY-MM-DD. */

@@ -192,3 +192,55 @@ describe("maskDigits", () => {
         expect(maskDigits("card 4500123412341234 code 0403")).toBe("card ############1234 code 0403");
     });
 });
+
+describe("endSession", () => {
+    it("sends the one DELETE, to the session endpoint, with the same headers and no body", async () => {
+        const { api, calls } = client(() => new Response(null, { status: 204 }));
+        expect(await api.endSession()).toBe("ended");
+        expect(calls).toHaveLength(1);
+        const [call] = calls;
+        expect(call?.url).toBe("https://online.simplii.com/ebm-anp/api/v1/json/sessions");
+        expect(call?.init.method).toBe("DELETE");
+        expect(call?.init.headers).toEqual(simpliiHeaders(TOKEN));
+        expect(call?.init.credentials).toBe("include");
+        expect(call?.init.body).toBeUndefined();
+    });
+
+    it("accepts a 200 with a JSON body or with none", async () => {
+        expect(await client(() => json(200, { ok: true })).api.endSession()).toBe("ended");
+        expect(await client(() => new Response("", { status: 200 })).api.endSession()).toBe("ended");
+    });
+
+    it("reads 401 as a session that had already ended", async () => {
+        expect(await client(() => json(401, { problems: [{ code: "0001" }] })).api.endSession()).toBe("already-ended");
+    });
+
+    it("throws the typed error for other failures, without the token", async () => {
+        const forbidden = await caught(client(() => json(403, { problems: [{ code: `bad ${TOKEN}` }] })).api.endSession());
+        expect(forbidden).toBeInstanceOf(SimpliiForbiddenError);
+        expect(forbidden.message).toMatch(/^Simplii DELETE \/ebm-anp\/api\/v1\/json\/sessions: 403/);
+        expect(forbidden.message).not.toContain(TOKEN);
+
+        const down = await caught(client(() => json(500, {})).api.endSession());
+        expect(down).toBeInstanceOf(SimpliiResponseError);
+        expect(down.status).toBe(500);
+
+        const offline = await caught(
+            client(() => {
+                throw new TypeError("Failed to fetch");
+            }).api.endSession(),
+        );
+        expect(offline.status).toBe(0);
+    });
+
+    it("sends nothing when no token is held", async () => {
+        const { api, calls } = client(
+            () => json(200, {}),
+            () => {
+                throw new NotSignedInError("No session token held");
+            },
+        );
+        await expect(api.endSession()).rejects.toBeInstanceOf(NotSignedInError);
+        expect(calls).toHaveLength(0);
+    });
+});
