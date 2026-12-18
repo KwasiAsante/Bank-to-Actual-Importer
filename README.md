@@ -149,7 +149,19 @@ IMPORTER_ORIGIN=http://127.0.0.1:3000 npm run build:extension    # another addre
 
 To try it in Chromium: `chrome://extensions` → Developer mode → **Load unpacked** → `extension/dist`. On first install it opens its options page: enter the importer URL and the Control API key (the importer's `api_key` secret). Both are kept in `chrome.storage.local` only. Google Chrome 137+ no longer accepts `--load-extension`, so the browser container uses Chromium.
 
-**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck, tests and the extension build on the `.nvmrc` Node version; the check must pass before a PR can merge.
+### Browser container
+
+[docker/browser/](docker/browser/) builds the browser image: Debian 13's Chromium with its sandbox, on a virtual screen viewed through noVNC, running as a non-root user, with the extension (the normal build, never the dev build) built in. Chromium has no remote-debugging switch, and VNC listens only inside the container; noVNC on port 6080 is the only way in.
+
+```sh
+docker build -f docker/browser/Dockerfile -t simplii-browser .                                     # from the repo root
+docker build -f docker/browser/Dockerfile --build-arg IMPORTER_ORIGIN=http://host:3000 -t simplii-browser .   # another importer address
+sh docker/browser/smoke-test.sh simplii-browser                                                    # the checks CI runs
+```
+
+The compose file that runs it next to the importer comes with #74. Until the narrow seccomp profile (#72), the container needs `--security-opt seccomp=unconfined` to start Chromium's sandbox (the sandbox stays on).
+
+**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck, tests and the extension build on the `.nvmrc` Node version (that check must pass before a PR can merge), and builds and checks the browser image.
 
 ## Never commit these
 

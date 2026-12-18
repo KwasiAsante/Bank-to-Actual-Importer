@@ -17,3 +17,8 @@ dist/
 coverage/
 .git/
 .history/
+
+# Nested build outputs and modules (patterns here match from the context root only)
+**/node_modules/
+extension/dist/
+fixtures/
