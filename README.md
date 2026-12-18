@@ -134,6 +134,7 @@ After `npm run build`, the same commands run with `npm start -- <command>` (comp
 | `npm run typecheck` | TypeScript without emitting files |
 | `npm run build` | Compile to `dist/`, then build the extension |
 | `npm run build:extension` | Build only the companion extension into `extension/dist/` |
+| `npm run build:extension:dev` | Development build of the extension, with the masked-sample capture button ([fixtures/](fixtures/README.md)). Never deploy it |
 | `npm run cli -- <command>` | Run a command once from source (loads `.env`) |
 | `npm run dev -- <command>` | Same, but restarts on file changes |
 

@@ -14,7 +14,9 @@ const out = join(here, "dist");
 
 const pkg = JSON.parse(await readFile(join(here, "..", "package.json"), "utf8")) as { version: string };
 const importerOrigin = parseImporterOrigin(process.env.IMPORTER_ORIGIN);
-const manifest = buildManifest({ version: pkg.version, importerOrigin });
+// --dev (npm run build:extension:dev) adds development tools (the masked-sample capture button, #21). Never deploy a dev build.
+const dev = process.argv.includes("--dev") || process.env.EXTENSION_DEV === "1";
+const manifest = buildManifest({ version: pkg.version, importerOrigin, dev });
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
@@ -30,6 +32,7 @@ const common = {
     define: {
         __IMPORTER_ORIGIN__: JSON.stringify(importerOrigin),
         __EXTENSION_VERSION__: JSON.stringify(manifest.version),
+        __DEV_TOOLS__: JSON.stringify(dev),
     },
 } as const;
 
@@ -41,4 +44,4 @@ await build({ ...common, entryPoints: { content: join(src, "content.ts") }, form
 await copyFile(join(src, "options.html"), join(out, "options.html"));
 await writeFile(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
-console.log(`Extension ${manifest.version} built in ${out} (importer: ${importerOrigin})`);
+console.log(`Extension ${manifest.version}${dev ? " (DEV BUILD: do not deploy)" : ""} built in ${out} (importer: ${importerOrigin})`);

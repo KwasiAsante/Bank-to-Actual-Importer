@@ -55,6 +55,13 @@ describe("buildManifest", () => {
         ]);
     });
 
+    it("marks development builds in the name, with the same permissions", () => {
+        const dev = buildManifest({ version: "1.0.0", importerOrigin: "http://simplii-importer:3000", dev: true });
+        expect(dev.name).toBe("Simplii to Actual importer (dev)");
+        expect(dev.permissions).toEqual(manifest.permissions);
+        expect(dev.host_permissions).toEqual(manifest.host_permissions);
+    });
+
     it("asks for no permission beyond storage", () => {
         expect(manifest.permissions).toEqual(["storage"]);
         expect(manifest).not.toHaveProperty("optional_host_permissions");

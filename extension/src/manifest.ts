@@ -38,10 +38,10 @@ export function chromeVersion(packageVersion: string): string {
     return core;
 }
 
-export function buildManifest(options: { version: string; importerOrigin: string }) {
+export function buildManifest(options: { version: string; importerOrigin: string; dev?: boolean }) {
     return {
         manifest_version: 3,
-        name: "Simplii to Actual importer",
+        name: options.dev ? "Simplii to Actual importer (dev)" : "Simplii to Actual importer",
         description: "Reads your Simplii transactions after you sign in and sends them to your own importer for Actual Budget.",
         version: chromeVersion(options.version),
         permissions: ["storage"],
