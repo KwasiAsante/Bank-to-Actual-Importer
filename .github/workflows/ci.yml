@@ -57,3 +57,26 @@ jobs:
       # Built only, never pushed: the image is built on the server from this repo.
       - run: docker build -f docker/browser/Dockerfile -t simplii-browser .
       - run: sh docker/browser/smoke-test.sh simplii-browser
+
+  importer-image:
+    name: Importer image and compose file pass their checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # The resolved compose file follows the deployment rules (placeholder values for the required settings).
+      - run: docker compose config --format json | node docker/check-compose.mjs
+        env:
+          ACTUAL_NETWORK: actual
+          ACTUAL_SERVER_URL: http://actual:5006
+          ACTUAL_SYNC_ID: ci
+      # Built only, never pushed.
+      - run: docker build -f docker/importer/Dockerfile -t simplii-importer .
+      - name: Runs as non-root, starts, and its native modules load
+        run: |
+          [ "$(docker run --rm --entrypoint id simplii-importer -u)" != "0" ]
+          docker run --rm simplii-importer help
+          docker run --rm --entrypoint node simplii-importer -e "require('better-sqlite3')(':memory:')"

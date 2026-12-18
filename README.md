@@ -105,6 +105,29 @@ The app reads each secret from `/run/secrets/<secret file>` and falls back to th
       file: ./secrets/api_key.txt
   ```
 
+## Run with Docker Compose
+
+[compose.yaml](compose.yaml) runs two containers beside your existing Actual container:
+
+| Service | What it is | Networks | Published |
+| --- | --- | --- | --- |
+| `simplii-importer` | The importer ([docker/importer/](docker/importer/)), as the non-root `node` user | `simplii` and Actual's network | nothing |
+| `simplii-browser` | Chromium, the extension and noVNC ([docker/browser/](docker/browser/)), closed until the importer opens it | `simplii` only | noVNC on `127.0.0.1:${NOVNC_PORT:-6081}` |
+
+1. **Find Actual's network:** `docker inspect <your actual container> --format '{{json .NetworkSettings.Networks}}'`. Put its name in `.env` as `ACTUAL_NETWORK`, and set `ACTUAL_SERVER_URL` to Actual's address on that network (for example `http://actual:5006`, using its container or service name) and `ACTUAL_SYNC_ID`.
+2. **Config:** `cp config.example.yml config.yml` and map your accounts.
+3. **Secrets:** create `secrets/actual_password.txt`, `secrets/api_key.txt` and `secrets/launcher_api_key.txt` (for the two keys, e.g. `head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > secrets/api_key.txt`). Then `chmod 400 secrets/*.txt`. Both containers run as uid 1000, so the files must be owned by uid 1000 (check with `id -u`).
+4. `docker compose up -d --build`
+
+Hardening, checked in CI by [check-compose.mjs](docker/check-compose.mjs):
+- No port is published except noVNC, on 127.0.0.1.
+- Neither container gets the Docker socket.
+- Both drop all capabilities and set `no-new-privileges`. The browser adds back only `SYS_CHROOT`: its effective set stays empty, but Docker allows the `chroot` call that Chromium's sandbox makes inside its own user namespace only with it.
+- Only the browser mounts its profile volume.
+- The browser is not on Actual's network.
+
+Until the Control API exists (P1.7, #47), the importer's `serve` command exits as "not implemented", so the importer container stops after starting. Its restart policy is `"no"` until then.
+
 ## Commands
 
 ```sh
