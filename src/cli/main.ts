@@ -38,8 +38,6 @@ export async function main(argv: readonly string[], io: CliIO, handlers: Command
         switch (command.name) {
             case "run":
                 return await handlers.run(ctx, command);
-            case "login":
-                return await handlers.login(ctx, command);
             case "status":
                 return await handlers.status(ctx, command);
             case "serve":

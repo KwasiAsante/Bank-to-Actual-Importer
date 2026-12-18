@@ -19,8 +19,6 @@ function notImplemented(ctx: AppContext, what: string, issue: string): number {
 export const defaultHandlers: CommandHandlers = {
     // P1.3 (#25) adds --dry-run output; P1.6 (#46) wires the full run.
     run: async (ctx, { dryRun }) => notImplemented(ctx, dryRun ? "run --dry-run" : "run", dryRun ? "#25" : "#46"),
-    // P1.2 (#14)
-    login: async (ctx) => notImplemented(ctx, "login", "#14"),
     // P1.6 (#46)
     status: async (ctx) => notImplemented(ctx, "status", "#46"),
     // P1.7 (#47). The API key is required only for this command.

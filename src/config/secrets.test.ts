@@ -118,8 +118,6 @@ describe("loadSecrets", () => {
         expect(loadSecrets(dir)).toEqual({
             actualPassword: "actual_password-value",
             actualEncryptionPassword: "actual_encryption_password-value",
-            simpliiCard: "simplii_card-value",
-            simpliiPassword: "simplii_password-value",
             apiKey: "api_key-value",
         });
     });
@@ -137,8 +135,6 @@ describe("loadSecrets", () => {
         expect(loadSecrets(dir)).toEqual({
             actualPassword: "pw",
             actualEncryptionPassword: undefined,
-            simpliiCard: undefined,
-            simpliiPassword: undefined,
             apiKey: undefined,
         });
     });
@@ -148,7 +144,7 @@ describe("loadSecrets", () => {
     });
 
     it("never puts secret values in error messages", () => {
-        writeFileSync(join(dir, "simplii_card"), "4500123412341234");
+        writeFileSync(join(dir, "api_key"), "4500123412341234");
         let message = "";
         try {
             loadSecrets(dir);
@@ -164,8 +160,6 @@ describe("requireSecret", () => {
     const secrets: Secrets = {
         actualPassword: "pw",
         actualEncryptionPassword: undefined,
-        simpliiCard: undefined,
-        simpliiPassword: undefined,
         apiKey: "key",
     };
 
@@ -174,6 +168,8 @@ describe("requireSecret", () => {
     });
 
     it("throws naming the file and env var when missing", () => {
-        expect(() => requireSecret(secrets, "simpliiCard")).toThrow(/"simplii_card".*SIMPLII_CARD/);
+        expect(() => requireSecret(secrets, "actualEncryptionPassword")).toThrow(
+            /"actual_encryption_password".*ACTUAL_ENCRYPTION_PASSWORD/,
+        );
     });
 });

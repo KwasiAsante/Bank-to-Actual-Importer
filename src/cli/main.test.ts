@@ -12,7 +12,6 @@ const VALID_CONFIG = `
 banks:
   - name: simplii
     startDate: "2026-01-01"
-    otvcChannel: SMS
     accounts:
       - last4: "7993"
         actualAccount: "Chequing"
@@ -45,7 +44,6 @@ describe("main", () => {
     function recordingHandlers(calls: unknown[]): CommandHandlers {
         return {
             run: async (_ctx, command) => (calls.push(command), EXIT_OK),
-            login: async (_ctx, command) => (calls.push(command), EXIT_OK),
             status: async (_ctx, command) => (calls.push(command), EXIT_OK),
             serve: async (_ctx, command) => (calls.push(command), EXIT_OK),
         };
@@ -94,7 +92,6 @@ describe("main", () => {
     it.each([
         [["run"], { name: "run", dryRun: false }],
         [["run", "--dry-run"], { name: "run", dryRun: true }],
-        [["login"], { name: "login" }],
         [["status"], { name: "status" }],
         [["serve"], { name: "serve" }],
     ])("dispatches %j to its handler", async (argv, command) => {
@@ -133,7 +130,7 @@ describe("main", () => {
 
     it("reports a missing required secret without printing other secret values", async () => {
         rmSync(join(secretsDir, "actual_password"));
-        writeFileSync(join(secretsDir, "simplii_card"), CARD);
+        writeFileSync(join(secretsDir, "api_key"), CARD);
         expect(await main(["status"], io({ ACTUAL_PASSWORD: "" }))).toBe(EXIT_FAILURE);
         expect(err).toContain("actual_password");
         expect(err + out + logs).not.toContain(CARD);
@@ -161,7 +158,7 @@ describe("main", () => {
     // Stubs
 
     it("stub commands say they are not implemented and exit 1", async () => {
-        expect(await main(["login"], io(), defaultHandlers)).toBe(EXIT_FAILURE);
-        expect(logs).toContain("login is not implemented yet");
+        expect(await main(["status"], io(), defaultHandlers)).toBe(EXIT_FAILURE);
+        expect(logs).toContain("status is not implemented yet");
     });
 });

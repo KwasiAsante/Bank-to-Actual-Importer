@@ -13,8 +13,6 @@ const BankSchema = z.object({
     startDate: z.iso.date(),
     // Days to re-fetch before the latest transaction already in Actual (default 7).
     overlapDays: z.number().int().min(0).default(7),
-    // Where the bank sends the one-time verification code.
-    otvcChannel: z.enum(["SMS", "EMAIL"]),
     accounts: z.array(AccountSchema).min(1),
 }).superRefine((bank, ctx) => {
     // Two entries with the same last 4 digits would make the mapping ambiguous.

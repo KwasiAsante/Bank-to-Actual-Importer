@@ -2,7 +2,7 @@
 
 A self-hosted service that signs in to your bank, pulls new transactions and imports them into a self-hosted [Actual Budget](https://actualbudget.org/), without duplicates. Simplii Financial is the first supported bank; others are planned.
 
-> **Status: phase 1 in progress.** Configuration, secrets, logging and the command line are in place. The commands themselves (`run`, `login`, `status`, `serve`) are placeholders that say "not implemented yet" until their milestones land. Progress: [milestones](https://github.com/KwasiAsante/Bank-to-Actual-Importer/milestones).
+> **Status: phase 1 in progress.** Configuration, secrets, logging and the command line are in place. The commands themselves (`run`, `status`, `serve`) are placeholders that say "not implemented yet" until their milestones land. Progress: [milestones](https://github.com/KwasiAsante/Bank-to-Actual-Importer/milestones).
 
 The full design is in the [project spec](docs/Simplii%20to%20Actual%20Budget%20auto-importer%20project%20spec.md).
 
@@ -59,7 +59,6 @@ Settings come from three places:
 | `banks[].name` | Bank provider: `simplii` |
 | `banks[].startDate` | First-run start date (`YYYY-MM-DD`), used when an account has nothing in Actual yet. Simplii keeps 13 months. |
 | `banks[].overlapDays` | Days re-fetched before the newest transaction already in Actual (default `7`). Safe: duplicates are skipped. |
-| `banks[].otvcChannel` | Where Simplii sends the verification code: `SMS` or `EMAIL` |
 | `banks[].accounts[].last4` | Last 4 digits of the Simplii account number, quoted (`"7993"`) |
 | `banks[].accounts[].actualAccount` | Name of the Actual account to import into |
 
@@ -86,8 +85,6 @@ Blank values (`KEY=`) count as unset, so the default applies. A variable set in 
 | `actual_encryption_password` | `ACTUAL_ENCRYPTION_PASSWORD` | Only if your budget uses end-to-end encryption |
 | `api_key` | `API_KEY` | The `serve` command (Control API) |
 | `launcher_api_key` | — | The browser container's launcher (at least 32 characters); the importer uses it to open and close the browser (P1.7) |
-| `simplii_card` | `SIMPLII_CARD` | Automated sign-in (phase 2) |
-| `simplii_password` | `SIMPLII_PASSWORD` | Automated sign-in (phase 2) |
 
 The app reads each secret from `/run/secrets/<secret file>` and falls back to the env var. A secret file wins over its env var.
 
@@ -138,7 +135,6 @@ npm run cli -- <command>
 | --- | --- | --- |
 | `run` | Import new transactions into Actual | placeholder until P1.6 |
 | `run --dry-run` | Fetch and show what would be imported; change nothing | placeholder until P1.3 |
-| `login` | Open a browser to sign in to Simplii and register this device | placeholder until P1.2 |
 | `status` | Show the result of the last run | placeholder until P1.6 |
 | `serve` | Start the Control API (needs `api_key`) | placeholder until P1.7 |
 | `help` | Show usage | works |

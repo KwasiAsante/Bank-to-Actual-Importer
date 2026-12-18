@@ -5,14 +5,13 @@ describe("parseCommandLine", () => {
     it.each([
         [["run"], { name: "run", dryRun: false }],
         [["run", "--dry-run"], { name: "run", dryRun: true }],
-        [["login"], { name: "login" }],
         [["status"], { name: "status" }],
         [["serve"], { name: "serve" }],
     ])("parses %j", (argv, command) => {
         expect(parseCommandLine(argv)).toEqual({ kind: "command", command });
     });
 
-    it.each([["help"], ["--help"], ["-h"], ["run", "--help"], ["login", "-h"]])("treats %j as help", (...argv) => {
+    it.each([["help"], ["--help"], ["-h"], ["run", "--help"], ["status", "-h"]])("treats %j as help", (...argv) => {
         expect(parseCommandLine(argv)).toEqual({ kind: "help" });
     });
 
@@ -29,7 +28,7 @@ describe("parseCommandLine", () => {
     });
 
     it("rejects an option that belongs to another command", () => {
-        expect(parseCommandLine(["login", "--dry-run"])).toMatchObject({ kind: "usage-error" });
+        expect(parseCommandLine(["status", "--dry-run"])).toMatchObject({ kind: "usage-error" });
     });
 
     it("rejects extra positional arguments", () => {

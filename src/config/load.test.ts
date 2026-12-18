@@ -8,7 +8,6 @@ banks:
   - name: simplii
     startDate: "2026-01-01"
     overlapDays: 7
-    otvcChannel: SMS
     accounts:
       - last4: "7993"
         actualAccount: "Chequing"
@@ -24,7 +23,6 @@ describe("parseConfig", () => {
         expect(bank?.name).toBe("simplii");
         expect(bank?.startDate).toBe("2026-01-01");
         expect(bank?.overlapDays).toBe(7);
-        expect(bank?.otvcChannel).toBe("SMS");
         expect(bank?.accounts).toEqual([
             { last4: "7993", actualAccount: "Chequing" },
             { last4: "1234", actualAccount: "Visa" },
@@ -88,18 +86,6 @@ describe("parseConfig", () => {
         expect(() => parseConfig(yaml)).toThrow(/overlapDays/);
     });
 
-    // Code channel
-
-    it("accepts EMAIL as the code channel", () => {
-        const yaml = validYaml.replace("otvcChannel: SMS", "otvcChannel: EMAIL");
-        expect(parseConfig(yaml).banks[0]?.otvcChannel).toBe("EMAIL");
-    });
-
-    it("rejects an unknown code channel", () => {
-        const yaml = validYaml.replace("otvcChannel: SMS", "otvcChannel: PIGEON");
-        expect(() => parseConfig(yaml)).toThrow(/otvcChannel/);
-    });
-
     // Accounts
 
     it("rejects an empty accounts list", () => {
@@ -108,7 +94,6 @@ banks:
   - name: simplii
     startDate: "2026-01-01"
     overlapDays: 7
-    otvcChannel: SMS
     accounts: []
 `;
         expect(() => parseConfig(yaml)).toThrow(/accounts/);
@@ -137,8 +122,14 @@ banks:
     // Whole file
 
     it("rejects a missing required field", () => {
-        const yaml = validYaml.replace("    otvcChannel: SMS\n", "");
-        expect(() => parseConfig(yaml)).toThrow(/otvcChannel/);
+        const yaml = validYaml.replace('    startDate: "2026-01-01"\n', "");
+        expect(() => parseConfig(yaml)).toThrow(/startDate/);
+    });
+
+    it("ignores otvcChannel left over in older config files", () => {
+        const yaml = validYaml.replace("    overlapDays: 7\n", "    overlapDays: 7\n    otvcChannel: SMS\n");
+        expect(yaml).toContain("otvcChannel");
+        expect(parseConfig(yaml).banks[0]).not.toHaveProperty("otvcChannel");
     });
 
     it("rejects a config with no banks key", () => {

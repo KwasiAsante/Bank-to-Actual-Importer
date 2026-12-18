@@ -7,7 +7,6 @@ export const EXIT_USAGE = 2;
 
 export type Command =
     | { name: "run"; dryRun: boolean }
-    | { name: "login" }
     | { name: "status" }
     | { name: "serve" };
 
@@ -21,7 +20,6 @@ export const USAGE = `Usage: bank-to-actual-importer <command> [options]
 Commands:
   run            Import new transactions into Actual
     --dry-run      Fetch and show what would be imported; change nothing
-  login          Sign in to Simplii in a browser window to register this device
   status         Show the result of the last run
   serve          Start the Control API (needs the api_key secret)
   help           Show this help
@@ -54,7 +52,6 @@ export function parseCommandLine(argv: readonly string[]): ParsedCommandLine {
                 if (values.help) return { kind: "help" };
                 return { kind: "command", command: { name: "run", dryRun: values["dry-run"] } };
             }
-            case "login":
             case "status":
             case "serve": {
                 const { values } = parseArgs({ args: [...rest], options: HELP_OPTION, strict: true, allowPositionals: false });
