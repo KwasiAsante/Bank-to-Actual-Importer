@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SimpliiTransactionsResponseSchema } from "../../src/shared/simplii-schemas.js";
 import { type Query, type SimpliiClient, SimpliiForbiddenError, SimpliiResponseError } from "./simplii-client.js";
-import { fetchTransactions, fetchWindow, MAX_PAGES, PAGE_SIZE, sameTransactions, splitWindows, transactionKey } from "./transactions.js";
+import { fetchTransactions, fetchWindow, isNoTransactions, MAX_PAGES, PAGE_SIZE, sameTransactions, splitWindows, transactionKey } from "./transactions.js";
 
 // The masked capture of Dec 18, 2026 (fixtures/README.md): one reply per account.
 const samples = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "fixtures", "simplii-samples.json"), "utf8")) as {
@@ -23,13 +23,14 @@ function fakeSimplii(all: Record<string, unknown>[], options: { pageSize?: numbe
     const queries: Query[] = [];
     return {
         queries,
-        async get(_path, query = {}) {
+        async get(path, query = {}) {
             queries.push(query);
             const from = String(query.fromDate);
             const to = String(query.toDate);
             const limit = options.pageSize ?? Number(query.limit);
             const offset = Number(query.offset);
             const inRange = all.filter((row) => day(row) >= from && day(row) <= to).sort((a, b) => day(a).localeCompare(day(b)));
+            if (inRange.length === 0) throw new SimpliiResponseError("Simplii GET: 422 (0121)", 422, "0121", path);
             const page = inRange.slice(offset, offset + limit);
             return { transactions: page, meta: { hasNext: offset + limit < inRange.length, offset, limit } };
         },
@@ -98,10 +99,17 @@ describe("fetchWindow", () => {
     });
 
     it("makes one call when the first page says there is no more", async () => {
-        const simplii = fakeSimplii([]);
+        let calls = 0;
+        const simplii: SimpliiClient = {
+            async get() {
+                calls++;
+                return { transactions: [rows[0]], meta: { hasNext: false } };
+            },
+        };
         const result = await fetchWindow(simplii, "acc-1", { from: "2026-01-01", to: "2026-01-07" });
-        expect(result).toEqual({ transactions: [], pages: 1 });
-        expect(simplii.queries).toHaveLength(1);
+        expect(result.transactions).toHaveLength(1);
+        expect(result.pages).toBe(1);
+        expect(calls).toBe(1);
     });
 
     it("drops fields the tool doesn't use, such as creditCardNumber", async () => {
@@ -122,6 +130,34 @@ describe("fetchWindow", () => {
         };
         await expect(fetchWindow(simplii, "acc-1", { from: "2026-01-01", to: "2026-01-07" })).rejects.toBeInstanceOf(SimpliiForbiddenError);
         expect(calls).toBe(2);
+    });
+
+    it("reads 422 code 0121 on the first page as an empty window", async () => {
+        const simplii: SimpliiClient = {
+            get: async (path) => {
+                throw new SimpliiResponseError("Simplii GET: 422 (0121)", 422, "0121", path);
+            },
+        };
+        expect(await fetchWindow(simplii, "acc-1", { from: "2026-01-01", to: "2026-01-07" })).toEqual({ transactions: [], pages: 1, emptyWindows: 1 });
+    });
+
+    it("stops on 422 code 0121 after the first page, and on other 422 codes", async () => {
+        let calls = 0;
+        const later: SimpliiClient = {
+            async get(path) {
+                if (++calls === 2) throw new SimpliiResponseError("Simplii GET: 422 (0121)", 422, "0121", path);
+                return { transactions: [rows[0]], meta: { hasNext: true } };
+            },
+        };
+        await expect(fetchWindow(later, "acc-1", { from: "2026-01-01", to: "2026-01-07" })).rejects.toThrow(/0121/);
+
+        const other: SimpliiClient = {
+            get: async (path) => {
+                throw new SimpliiResponseError("Simplii GET: 422 (0999)", 422, "0999", path);
+            },
+        };
+        await expect(fetchWindow(other, "acc-1", { from: "2026-01-01", to: "2026-01-07" })).rejects.toThrow(/0999/);
+        expect(isNoTransactions(new SimpliiResponseError("x", 500, "0121", "/p"))).toBe(false);
     });
 
     it("stops when a page's shape changed", async () => {
@@ -180,6 +216,7 @@ describe("fetchTransactions", () => {
 
         expect(all.transactions).toHaveLength(rows.length); // every fixture row is in the range
         expect(weekly.pages).toBeGreaterThan(all.pages);
+        expect(weekly.emptyWindows).toBeGreaterThan(0); // weeks in March and April have no fixture rows
         expect(sameTransactions(weekly.transactions, all.transactions)).toBe(true);
     });
 

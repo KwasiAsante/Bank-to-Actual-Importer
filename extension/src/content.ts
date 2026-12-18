@@ -76,12 +76,18 @@ async function compareChunking(accounts: Awaited<ReturnType<typeof fetchAccounts
     const range = { from: localDay(from), to: localDay(today) };
     const lines: string[] = [];
     for (const account of matched) {
-        const weekly = await fetchTransactions(simplii, account.id, range, "weekly");
-        const all = await fetchTransactions(simplii, account.id, range, "all");
-        const same = sameTransactions(weekly.transactions, all.transactions);
-        lines.push(
-            `${account.last4}: weekly ${weekly.transactions.length} (${weekly.pages} calls), all ${all.transactions.length} (${all.pages} calls): ${same ? "same" : "DIFFERENT"}`,
-        );
+        try {
+            const weekly = await fetchTransactions(simplii, account.id, range, "weekly");
+            const all = await fetchTransactions(simplii, account.id, range, "all");
+            const same = sameTransactions(weekly.transactions, all.transactions);
+            lines.push(
+                `${account.last4}: weekly ${weekly.transactions.length} (${weekly.pages} calls, ${weekly.emptyWindows} empty), ` +
+                    `all ${all.transactions.length} (${all.pages} calls, ${all.emptyWindows} empty): ${same ? "same" : "DIFFERENT"}`,
+            );
+        } catch (error) {
+            if (!(error instanceof SimpliiError)) throw error;
+            lines.push(`${account.last4}: failed: ${error.message}`);
+        }
     }
     console.info(`${LOG} transactions ${range.from} to ${range.to}:\n  ${lines.join("\n  ")}`);
 }

@@ -6,7 +6,7 @@
  * use (such as `creditCardNumber`). Any error stops the fetch: no partial data is returned.
  */
 import { describeIssues, type SimpliiTransaction, SimpliiTransactionsResponseSchema } from "../../src/shared/simplii-schemas.js";
-import { ENDPOINTS, type SimpliiClient, SimpliiResponseError } from "./simplii-client.js";
+import { ENDPOINTS, type SimpliiClient, SimpliiError, SimpliiResponseError } from "./simplii-client.js";
 
 export type Chunk = "weekly" | "all";
 
@@ -19,6 +19,18 @@ export interface DateWindow {
 export const PAGE_SIZE = 100;
 /** A safety stop: 50 pages of 100 is far beyond 13 months of one account. */
 export const MAX_PAGES = 50;
+
+/**
+ * Simplii answers 422 with this code for a window it has no transactions for (seen for a
+ * dormant account and for quiet savings accounts in 7-day windows, Dec 2026). Only on a
+ * window's first page is it read as "empty"; anywhere else it stops the fetch.
+ */
+export const NO_TRANSACTIONS_CODE = "0121";
+
+/** True for Simplii's "no transactions in this window" reply. */
+export function isNoTransactions(error: unknown): boolean {
+    return error instanceof SimpliiError && error.status === 422 && error.code === NO_TRANSACTIONS_CODE;
+}
 
 const DAY_MS = 86_400_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,11 +80,14 @@ export interface FetchResult {
     transactions: SimpliiTransaction[];
     /** Calls made, for the log. */
     pages: number;
+    /** Windows Simplii said have no transactions (422, code 0121). */
+    emptyWindows: number;
 }
 
 /**
  * Fetches one window, following `meta.hasNext`; `offset` is the count received so far.
- * @throws SimpliiError (from the client) on any non-200; SimpliiResponseError when a page's
+ * A 422 with code 0121 on the first page means the window is empty.
+ * @throws SimpliiError (from the client) on any other non-200; SimpliiResponseError when a page's
  *   shape changed, a page says there is more but is empty, or MAX_PAGES is reached.
  */
 export async function fetchWindow(simplii: SimpliiClient, accountId: string, window: DateWindow): Promise<FetchResult> {
@@ -80,23 +95,29 @@ export async function fetchWindow(simplii: SimpliiClient, accountId: string, win
     const path = ENDPOINTS.transactions;
 
     for (let page = 0; page < MAX_PAGES; page++) {
-        // Step by what arrived, not by PAGE_SIZE, so a smaller page from Simplii can't skip rows.
-        const body = await simplii.get(path, {
-            accountId,
-            filterBy: "range",
-            fromDate: window.from,
-            toDate: window.to,
-            limit: PAGE_SIZE,
-            offset: transactions.length,
-            sortAsc: true,
-            sortByField: "date",
-        });
+        let body: unknown;
+        try {
+            // Step by what arrived, not by PAGE_SIZE, so a smaller page from Simplii can't skip rows.
+            body = await simplii.get(path, {
+                accountId,
+                filterBy: "range",
+                fromDate: window.from,
+                toDate: window.to,
+                limit: PAGE_SIZE,
+                offset: transactions.length,
+                sortAsc: true,
+                sortByField: "date",
+            });
+        } catch (error) {
+            if (page === 0 && isNoTransactions(error)) return { transactions, pages: 1, emptyWindows: 1 };
+            throw error;
+        }
         const parsed = SimpliiTransactionsResponseSchema.safeParse(body);
         if (!parsed.success) {
             throw new SimpliiResponseError(`Simplii GET ${path}: the reply's shape changed (${describeIssues(parsed.error)})`, 200, undefined, path);
         }
         transactions.push(...parsed.data.transactions);
-        if (!parsed.data.meta.hasNext) return { transactions, pages: page + 1 };
+        if (!parsed.data.meta.hasNext) return { transactions, pages: page + 1, emptyWindows: 0 };
         if (parsed.data.transactions.length === 0) {
             throw new SimpliiResponseError(`Simplii GET ${path}: says there are more transactions but sent none (page ${page + 1})`, 200, undefined, path);
         }
@@ -106,11 +127,12 @@ export async function fetchWindow(simplii: SimpliiClient, accountId: string, win
 
 /** Fetches every window of the range, in date order. Stops at the first error. */
 export async function fetchTransactions(simplii: SimpliiClient, accountId: string, range: DateWindow, chunk: Chunk): Promise<FetchResult> {
-    const result: FetchResult = { transactions: [], pages: 0 };
+    const result: FetchResult = { transactions: [], pages: 0, emptyWindows: 0 };
     for (const window of splitWindows(range, chunk)) {
         const part = await fetchWindow(simplii, accountId, window);
         result.transactions.push(...part.transactions);
         result.pages += part.pages;
+        result.emptyWindows += part.emptyWindows;
     }
     return result;
 }
