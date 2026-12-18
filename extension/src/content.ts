@@ -4,6 +4,7 @@
 import type { ContentMessage } from "./messages.js";
 import { isAccountsApp, NotSignedInError, SessionToken, TokenFormatError, waitForSessionToken } from "./session-token.js";
 import { createSimpliiClient, ENDPOINTS, SimpliiError } from "./simplii-client.js";
+import { describeIssues, SimpliiAccountsResponseSchema } from "../../src/shared/simplii-schemas.js";
 
 const LOG = "[simplii-importer]";
 
@@ -41,15 +42,18 @@ const simplii = createSimpliiClient({ token: () => sessionToken.get() });
 
 /**
  * One read-only call, the same one the accounts page makes, to confirm the token and
- * headers are accepted. Logs only the status and a count. Replaced by the account
+ * headers are accepted and the reply has the expected shape. Logs only the status, a
+ * count, and (on a mismatch) field paths, never values. Replaced by the account
  * listing in #23.
  */
 async function checkConnection(): Promise<void> {
     try {
-        const body = await simplii.get(ENDPOINTS.accounts);
-        const accounts = (body as { accounts?: unknown } | null)?.accounts;
-        const count = Array.isArray(accounts) ? accounts.length : "an unexpected number of";
-        console.info(`${LOG} Simplii API check: 200, ${count} accounts`);
+        const parsed = SimpliiAccountsResponseSchema.safeParse(await simplii.get(ENDPOINTS.accounts));
+        if (parsed.success) {
+            console.info(`${LOG} Simplii API check: 200, ${parsed.data.accounts.length} accounts, shape as expected`);
+        } else {
+            console.warn(`${LOG} Simplii API check: 200, but the accounts shape changed: ${describeIssues(parsed.error)}`);
+        }
     } catch (error) {
         if (!(error instanceof SimpliiError)) throw error;
         console.warn(`${LOG} Simplii API check failed: ${error.message}`);
