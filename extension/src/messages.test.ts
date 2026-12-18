@@ -5,6 +5,14 @@ describe("isContentMessage", () => {
     it("accepts the known messages", () => {
         expect(isContentMessage({ type: "signed-in" })).toBe(true);
         expect(isContentMessage({ type: "session-error", error: "token-format", message: "changed" })).toBe(true);
+        expect(isContentMessage({ type: "session-ended", ended: true })).toBe(true);
+        expect(isContentMessage({ type: "session-ended", ended: false })).toBe(true);
+    });
+
+    it("rejects a session-ended message without a boolean or with extra fields", () => {
+        expect(isContentMessage({ type: "session-ended" })).toBe(false);
+        expect(isContentMessage({ type: "session-ended", ended: "yes" })).toBe(false);
+        expect(isContentMessage({ type: "session-ended", ended: true, token: "x" })).toBe(false);
     });
 
     it("rejects anything else, including a signed-in message with extra fields such as a token", () => {

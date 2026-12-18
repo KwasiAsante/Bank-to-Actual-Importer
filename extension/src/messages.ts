@@ -5,12 +5,15 @@
 
 export type ContentMessage =
     | { type: "signed-in" }
-    | { type: "session-error"; error: "not-signed-in" | "token-format"; message: string };
+    | { type: "session-error"; error: "not-signed-in" | "token-format"; message: string }
+    /** The round is over and the extension tried to sign out of Simplii (#22). */
+    | { type: "session-ended"; ended: boolean };
 
 export function isContentMessage(value: unknown): value is ContentMessage {
     if (typeof value !== "object" || value === null) return false;
     const message = value as Record<string, unknown>;
     if (message.type === "signed-in") return Object.keys(message).length === 1;
+    if (message.type === "session-ended") return typeof message.ended === "boolean" && Object.keys(message).length === 2;
     return (
         message.type === "session-error" &&
         (message.error === "not-signed-in" || message.error === "token-format") &&
