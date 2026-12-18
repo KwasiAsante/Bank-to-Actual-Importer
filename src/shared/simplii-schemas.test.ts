@@ -65,7 +65,7 @@ const visaTxn = {
 describe("SimpliiAccountsResponseSchema", () => {
     it("parses an accounts response and keeps only the fields the tool uses", () => {
         const parsed = SimpliiAccountsResponseSchema.parse({ accounts: [account] });
-        expect(Object.keys(parsed.accounts[0] ?? {}).sort()).toEqual(["balance", "capabilities", "categorization", "id", "nickname", "number"]);
+        expect(Object.keys(parsed.accounts[0] ?? {}).sort()).toEqual(["balance", "capabilities", "categorization", "id", "nickname", "number", "status"]);
         expect(parsed.accounts[0]?.categorization).toEqual({ category: "DEPOSIT", subCategory: "CHEQUING" });
     });
 

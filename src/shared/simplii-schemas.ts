@@ -40,8 +40,10 @@ export const SimpliiAccountSchema = z.object({
         /** CHEQUING, SAVINGS, CREDIT_CARD, PERSONAL_LINE_CREDIT… */
         subCategory: z.string(),
     }),
-    /** Shape not recorded in the recon; pinned once fixtures are captured (#21, #23). */
-    balance: z.unknown(),
+    /** Dollars; null for some accounts (seen in the Dec 18, 2026 fixture, #21). */
+    balance: z.number().finite().nullable(),
+    /** ACTIVE, DORMANT… A dormant account refuses the transactions call (422, code 0121). */
+    status: z.string().optional(),
 });
 
 export const SimpliiAccountsResponseSchema = z.object({

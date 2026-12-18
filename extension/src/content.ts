@@ -8,6 +8,9 @@ import { describeIssues, SimpliiAccountsResponseSchema } from "../../src/shared/
 
 const LOG = "[simplii-importer]";
 
+/** True only in development builds (npm run build:extension:dev); the dev tools are left out of other builds. */
+declare const __DEV_TOOLS__: boolean;
+
 /** The token for this round. Later issues (#18, #23, #24) use it from this script. */
 const sessionToken = new SessionToken();
 
@@ -24,6 +27,10 @@ async function start(): Promise<void> {
         console.info(`${LOG} signed in: token acquired`);
         tell({ type: "signed-in" });
         await checkConnection();
+        if (__DEV_TOOLS__) {
+            const { addCaptureButton } = await import("./dev/capture.js");
+            addCaptureButton(simplii, LOG);
+        }
     } catch (error) {
         if (error instanceof NotSignedInError || error instanceof TokenFormatError) {
             console.warn(`${LOG} ${error.message}`);
