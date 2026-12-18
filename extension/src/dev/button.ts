@@ -1,8 +1,9 @@
 /**
  * Development builds only: a fixed button on Simplii's accounts page that runs a test
- * action and shows its short result. `slot` stacks buttons above the capture button.
+ * action and shows its short result. `slot` stacks buttons above the capture button. The
+ * action can update the label while it runs with `show`.
  */
-export function addDevButton(label: string, slot: number, action: () => Promise<string>): void {
+export function addDevButton(label: string, slot: number, action: (show: (text: string) => void) => Promise<string>): void {
     const button = document.createElement("button");
     button.textContent = label;
     button.style.cssText =
@@ -13,7 +14,7 @@ export function addDevButton(label: string, slot: number, action: () => Promise<
             button.disabled = true;
             button.textContent = "Running…";
             try {
-                button.textContent = await action();
+                button.textContent = await action((text) => (button.textContent = text));
             } catch (error) {
                 button.textContent = "Failed: see console";
                 console.warn(`[simplii-importer] ${label} failed: ${error instanceof Error ? error.message : "unknown error"}`);
