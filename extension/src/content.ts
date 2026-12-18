@@ -5,7 +5,8 @@ import type { ContentMessage } from "./messages.js";
 import { isAccountsApp, NotSignedInError, SessionToken, TokenFormatError, waitForSessionToken } from "./session-token.js";
 import { createSimpliiClient, SimpliiError } from "./simplii-client.js";
 import { describeAccounts, fetchAccounts, last4Of, matchAccounts } from "./accounts.js";
-import { fetchTransactions, sameTransactions } from "./transactions.js";
+import { fetchTransactions } from "./transactions.js";
+import { type AccountTransactions, buildImportRequest, ImportBodyError } from "./import-body.js";
 
 const LOG = "[simplii-importer]";
 
@@ -57,7 +58,7 @@ async function checkConnection(): Promise<void> {
     try {
         const accounts = await fetchAccounts(simplii);
         console.info(`${LOG} Simplii accounts (${accounts.length}):\n  ${describeAccounts(accounts).join("\n  ")}`);
-        await compareChunking(accounts);
+        await checkImportBody(accounts);
     } catch (error) {
         if (!(error instanceof SimpliiError)) throw error;
         console.warn(`${LOG} Simplii check failed: ${error.message}`);
@@ -65,31 +66,32 @@ async function checkConnection(): Promise<void> {
 }
 
 /**
- * A read-only check of the paged fetch (#24) until sync rounds arrive (P1.7): for each
- * downloadable account, fetches the last 30 days with `weekly` and with `all` chunking
- * and logs only the counts and whether the two agree. Nothing is kept or sent.
+ * A read-only check until sync rounds arrive (P1.7): fetches each downloadable account's
+ * last 30 days (#24) and builds the import body from them (#69). The body is not sent;
+ * only its size is logged, after the checks that keep card and account numbers and the
+ * token out of it.
  */
-async function compareChunking(accounts: Awaited<ReturnType<typeof fetchAccounts>>): Promise<void> {
+async function checkImportBody(accounts: Awaited<ReturnType<typeof fetchAccounts>>): Promise<void> {
     const { matched } = matchAccounts(accounts, accounts.map((account) => last4Of(account.number)));
     const today = new Date();
-    const from = new Date(today.getTime() - 29 * 86_400_000);
-    const range = { from: localDay(from), to: localDay(today) };
-    const lines: string[] = [];
+    const range = { from: localDay(new Date(today.getTime() - 29 * 86_400_000)), to: localDay(today) };
+    const items: AccountTransactions[] = [];
     for (const account of matched) {
-        try {
-            const weekly = await fetchTransactions(simplii, account.id, range, "weekly");
-            const all = await fetchTransactions(simplii, account.id, range, "all");
-            const same = sameTransactions(weekly.transactions, all.transactions);
-            lines.push(
-                `${account.last4}: weekly ${weekly.transactions.length} (${weekly.pages} calls, ${weekly.emptyWindows} empty), ` +
-                    `all ${all.transactions.length} (${all.pages} calls, ${all.emptyWindows} empty): ${same ? "same" : "DIFFERENT"}`,
-            );
-        } catch (error) {
-            if (!(error instanceof SimpliiError)) throw error;
-            lines.push(`${account.last4}: failed: ${error.message}`);
-        }
+        const { transactions } = await fetchTransactions(simplii, account.id, range, "all");
+        items.push({ account, transactions });
     }
-    console.info(`${LOG} transactions ${range.from} to ${range.to}:\n  ${lines.join("\n  ")}`);
+    const counts = items.map(({ account, transactions }) => `${account.last4}: ${transactions.length}`).join(", ");
+    try {
+        const body = buildImportRequest(items, { accountNumbers: accounts.map((account) => account.number), token: sessionToken.get() }, { dryRun: true });
+        const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
+        console.info(
+            `${LOG} import body for ${range.from} to ${range.to} built, not sent: ${body.accounts.length} accounts (${counts}), ${bytes} bytes; ` +
+                "only allowed fields, no card or account numbers, no token",
+        );
+    } catch (error) {
+        if (!(error instanceof ImportBodyError)) throw error;
+        console.warn(`${LOG} import body refused: ${error.message}`);
+    }
 }
 
 /** The browser's local date as YYYY-MM-DD. */
