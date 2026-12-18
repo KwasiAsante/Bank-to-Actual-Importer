@@ -45,6 +45,16 @@ describe("buildManifest", () => {
         expect(manifest.host_permissions).toEqual(["https://online.simplii.com/*", "http://simplii-importer:3000/*"]);
     });
 
+    it("runs the content script only on the accounts app, inside the Simplii host permission", () => {
+        expect(manifest.content_scripts).toEqual([
+            {
+                matches: ["https://online.simplii.com/ebm-resources/public/simplii/online-banking/accounts/*"],
+                js: ["content.js"],
+                run_at: "document_idle",
+            },
+        ]);
+    });
+
     it("asks for no permission beyond storage", () => {
         expect(manifest.permissions).toEqual(["storage"]);
         expect(manifest).not.toHaveProperty("optional_host_permissions");

@@ -19,11 +19,9 @@ const manifest = buildManifest({ version: pkg.version, importerOrigin });
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
-await build({
-    entryPoints: { background: join(src, "background.ts"), options: join(src, "options.ts") },
+const common = {
     outdir: out,
     bundle: true, // shared code (e.g. from ../src) is bundled in; the extension can't import from node_modules at runtime
-    format: "esm",
     platform: "browser",
     target: "chrome120",
     sourcemap: true,
@@ -33,7 +31,12 @@ await build({
         __IMPORTER_ORIGIN__: JSON.stringify(importerOrigin),
         __EXTENSION_VERSION__: JSON.stringify(manifest.version),
     },
-});
+} as const;
+
+// The service worker and the options page load as ES modules.
+await build({ ...common, entryPoints: { background: join(src, "background.ts"), options: join(src, "options.ts") }, format: "esm" });
+// Content scripts are classic scripts in Chrome: one self-contained file.
+await build({ ...common, entryPoints: { content: join(src, "content.ts") }, format: "iife" });
 
 await copyFile(join(src, "options.html"), join(out, "options.html"));
 await writeFile(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
