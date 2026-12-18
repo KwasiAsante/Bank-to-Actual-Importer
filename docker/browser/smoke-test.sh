@@ -43,6 +43,9 @@ docker exec "$NAME" grep -q '"name": "Simplii to Actual importer"' /opt/simplii-
 if docker exec "$NAME" grep -q '(dev)' /opt/simplii-extension/manifest.json; then fail "the image holds a dev build"; fi
 echo "ok: the extension is the normal build"
 
+if docker exec "$NAME" pgrep -x xmessage >/dev/null; then fail "a warning box is open on the screen: $(docker exec "$NAME" ps -o args= -C xmessage)"; fi
+echo "ok: no warning box on the screen"
+
 # From another container on the same network: noVNC answers, VNC does not.
 probe() { docker run --rm --network "$NET" --entrypoint bash "$IMAGE" -c "timeout 3 bash -c '</dev/tcp/$NAME/$1'" >/dev/null 2>&1; }
 probe 6080 || fail "noVNC (6080) is not reachable on the container network"

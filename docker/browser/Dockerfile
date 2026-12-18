@@ -36,6 +36,7 @@ RUN chmod 755 /usr/local/bin/start.sh && chmod -R a+rX,go-w /opt/simplii-extensi
 # Non-root user: Chromium keeps its sandbox, and nothing runs as root.
 RUN useradd --create-home --shell /bin/bash browser \
  && mkdir -p /home/browser/profile && chown browser:browser /home/browser/profile
+COPY --chown=browser:browser docker/browser/fluxbox/ /home/browser/.fluxbox/
 USER browser
 WORKDIR /home/browser
 ENV DISPLAY=:99
