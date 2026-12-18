@@ -1,0 +1,82 @@
+# The importer and the browser, beside your existing Actual Budget container (spec: Deployment).
+#
+#   cp .env.example .env              # set ACTUAL_NETWORK, ACTUAL_SERVER_URL, ACTUAL_SYNC_ID
+#   cp config.example.yml config.yml  # map Simplii accounts to Actual accounts
+#   # secrets/actual_password.txt, secrets/api_key.txt, secrets/launcher_api_key.txt (see README)
+#   docker compose up -d --build
+#
+# Only noVNC is published, on 127.0.0.1 only. The importer's Control API and the browser's
+# launcher stay on the internal network. Neither container gets the Docker socket.
+name: simplii-importer
+
+services:
+  simplii-importer:
+    build:
+      context: .
+      dockerfile: docker/importer/Dockerfile
+    image: simplii-importer
+    init: true
+    # "serve" (the Control API) exits as not implemented until P1.7 (#47); then: unless-stopped.
+    restart: "no"
+    environment:
+      ACTUAL_SERVER_URL: ${ACTUAL_SERVER_URL:?set ACTUAL_SERVER_URL in .env, e.g. http://actual:5006}
+      ACTUAL_SYNC_ID: ${ACTUAL_SYNC_ID:?set ACTUAL_SYNC_ID in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - ./config.yml:/app/config.yml:ro
+      - importer-state:/app/state
+      - actual-data:/app/actual-data
+    secrets: [actual_password, api_key, launcher_api_key]
+    networks: [simplii, actual]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # No ports: reached by the extension at http://simplii-importer:3000 on the simplii network.
+
+  simplii-browser:
+    build:
+      context: .
+      dockerfile: docker/browser/Dockerfile
+      args:
+        IMPORTER_ORIGIN: http://simplii-importer:3000
+    image: simplii-browser
+    restart: unless-stopped
+    shm_size: 1gb # Chromium needs more shared memory than Docker's 64 MB default
+    security_opt:
+      # Docker's default profile plus the namespace calls Chromium's sandbox needs (#72).
+      - seccomp=./docker/browser/seccomp/chromium.json
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # Not a capability the browser uses (its effective set stays empty): Docker allows the
+    # chroot call in the seccomp filter only with it, and Chromium's sandbox chroots inside
+    # its own user namespace.
+    cap_add: [SYS_CHROOT]
+    ports:
+      # noVNC, this machine only. Not 6080: the server's own desktop noVNC uses it.
+      - "127.0.0.1:${NOVNC_PORT:-6081}:6080"
+    volumes:
+      # Only the browser has the Chromium profile (Simplii's cookies).
+      - browser-profile:/home/browser/profile
+    secrets: [launcher_api_key]
+    # Not on Actual's network: the browser reaches only the internet and the importer.
+    networks: [simplii]
+
+networks:
+  simplii: {}
+  actual:
+    external: true
+    # The network your Actual container is on: docker inspect <actual container> --format '{{json .NetworkSettings.Networks}}'
+    name: ${ACTUAL_NETWORK:?set ACTUAL_NETWORK in .env to the Docker network your Actual container is on}
+
+volumes:
+  browser-profile: {}
+  importer-state: {}
+  actual-data: {}
+
+secrets:
+  # Each file readable by uid 1000 (the containers' user), e.g. chmod 400 as that user.
+  actual_password:
+    file: ./secrets/actual_password.txt
+  api_key:
+    file: ./secrets/api_key.txt
+  launcher_api_key:
+    file: ./secrets/launcher_api_key.txt

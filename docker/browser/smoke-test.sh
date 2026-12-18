@@ -32,7 +32,9 @@ KEYFILE=$(mktemp ./.smoke-launcher-key.XXXXXX)  # relative: valid for the docker
 printf '%s' "$KEY" > "$KEYFILE"
 # docker cp makes it root-owned and keeps the mode: the container's user must be able to read it.
 chmod 644 "$KEYFILE"
+# The same hardening as compose.yaml: no capabilities but SYS_CHROOT (see there), no new privileges.
 docker create --name "$NAME" --network "$NET" --shm-size 1g --security-opt "seccomp=$SECCOMP" \
+  --cap-drop ALL --cap-add SYS_CHROOT --security-opt no-new-privileges:true \
   -e LAUNCHER_API_KEY_FILE=/tmp/launcher_api_key "$IMAGE" >/dev/null
 docker cp "$KEYFILE" "$NAME:/tmp/launcher_api_key" >/dev/null
 rm -f "$KEYFILE"
