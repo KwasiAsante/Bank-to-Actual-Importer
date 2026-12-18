@@ -3,6 +3,7 @@
 // sign-in form. It reads and decodes the session token and keeps it here, in memory.
 import type { ContentMessage } from "./messages.js";
 import { isAccountsApp, NotSignedInError, SessionToken, TokenFormatError, waitForSessionToken } from "./session-token.js";
+import { createSimpliiClient, ENDPOINTS, SimpliiError } from "./simplii-client.js";
 
 const LOG = "[simplii-importer]";
 
@@ -21,6 +22,7 @@ async function start(): Promise<void> {
         sessionToken.set(await waitForSessionToken(window.sessionStorage));
         console.info(`${LOG} signed in: token acquired`);
         tell({ type: "signed-in" });
+        await checkConnection();
     } catch (error) {
         if (error instanceof NotSignedInError || error instanceof TokenFormatError) {
             console.warn(`${LOG} ${error.message}`);
@@ -32,6 +34,25 @@ async function start(): Promise<void> {
             return;
         }
         throw error;
+    }
+}
+
+const simplii = createSimpliiClient({ token: () => sessionToken.get() });
+
+/**
+ * One read-only call, the same one the accounts page makes, to confirm the token and
+ * headers are accepted. Logs only the status and a count. Replaced by the account
+ * listing in #23.
+ */
+async function checkConnection(): Promise<void> {
+    try {
+        const body = await simplii.get(ENDPOINTS.accounts);
+        const accounts = (body as { accounts?: unknown } | null)?.accounts;
+        const count = Array.isArray(accounts) ? accounts.length : "an unexpected number of";
+        console.info(`${LOG} Simplii API check: 200, ${count} accounts`);
+    } catch (error) {
+        if (!(error instanceof SimpliiError)) throw error;
+        console.warn(`${LOG} Simplii API check failed: ${error.message}`);
     }
 }
 
