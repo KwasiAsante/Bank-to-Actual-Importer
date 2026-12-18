@@ -1,0 +1,4 @@
+! Fluxbox settings for the browser container. Fluxbox fills in the rest on first start.
+! A plain style: Debian's default style sets a wallpaper image, which needs a wallpaper
+! program the image doesn't have, and fluxbox then opens a warning box (xmessage).
+session.styleFile: /home/browser/.fluxbox/plain-style
