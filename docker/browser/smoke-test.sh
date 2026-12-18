@@ -30,6 +30,8 @@ docker network create "$NET" >/dev/null
 KEY=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
 KEYFILE=$(mktemp ./.smoke-launcher-key.XXXXXX)  # relative: valid for the docker CLI on any host
 printf '%s' "$KEY" > "$KEYFILE"
+# docker cp makes it root-owned and keeps the mode: the container's user must be able to read it.
+chmod 644 "$KEYFILE"
 docker create --name "$NAME" --network "$NET" --shm-size 1g --security-opt "seccomp=$SECCOMP" \
   -e LAUNCHER_API_KEY_FILE=/tmp/launcher_api_key "$IMAGE" >/dev/null
 docker cp "$KEYFILE" "$NAME:/tmp/launcher_api_key" >/dev/null
