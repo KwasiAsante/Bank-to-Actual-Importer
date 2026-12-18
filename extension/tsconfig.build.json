@@ -7,6 +7,6 @@
     "lib": ["es2024"],
     "types": ["node"]
   },
-  "include": ["build.ts", "src/manifest.ts", "src/settings.ts", "src/session-token.ts", "src/messages.ts", "src/simplii-client.ts", "src/accounts.ts", "src/transactions.ts", "src/import-body.ts", "src/round-end.ts", "src/dev/sanitize.ts", "src/**/*.test.ts"],
+  "include": ["build.ts", "src/manifest.ts", "src/settings.ts", "src/session-token.ts", "src/messages.ts", "src/simplii-client.ts", "src/accounts.ts", "src/transactions.ts", "src/import-body.ts", "src/round-end.ts", "src/panel-model.ts", "src/dev/sanitize.ts", "src/**/*.test.ts"],
   "exclude": []
 }

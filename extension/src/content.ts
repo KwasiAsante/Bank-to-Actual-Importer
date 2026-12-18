@@ -3,11 +3,13 @@
 // sign-in form. It reads and decodes the session token and keeps it here, in memory.
 import type { ContentMessage } from "./messages.js";
 import { isAccountsApp, NotSignedInError, SessionToken, TokenFormatError, waitForSessionToken } from "./session-token.js";
-import { createSimpliiClient, SimpliiError } from "./simplii-client.js";
-import { describeAccounts, fetchAccounts, last4Of, matchAccounts } from "./accounts.js";
+import { createSimpliiClient } from "./simplii-client.js";
+import { type AccountProblemReason, describeAccounts, fetchAccounts, last4Of, matchAccounts } from "./accounts.js";
 import { fetchTransactions } from "./transactions.js";
-import { type AccountTransactions, buildImportRequest, ImportBodyError } from "./import-body.js";
+import { type AccountTransactions, buildImportRequest } from "./import-body.js";
 import { finishRound } from "./round-end.js";
+import { failureText, type PanelState } from "./panel-model.js";
+import { ProgressPanel } from "./panel.js";
 
 const LOG = "[simplii-importer]";
 
@@ -23,13 +25,17 @@ function tell(message: ContentMessage): void {
     });
 }
 
+/** The panel on the page. It gets the token only to scrub it from anything it shows. */
+const panel = new ProgressPanel(() => (sessionToken.present ? sessionToken.get() : undefined));
+
 async function start(): Promise<void> {
     if (!isAccountsApp(location.href)) return;
     try {
         sessionToken.set(await waitForSessionToken(window.sessionStorage));
         console.info(`${LOG} signed in: token acquired`);
         tell({ type: "signed-in" });
-        await checkConnection();
+        panel.show({ phase: "signed-in", accounts: [] });
+        await checkOnLoad();
         if (__DEV_TOOLS__) {
             const { addCaptureButton } = await import("./dev/capture.js");
             addCaptureButton(simplii, LOG);
@@ -39,6 +45,7 @@ async function start(): Promise<void> {
     } catch (error) {
         if (error instanceof NotSignedInError || error instanceof TokenFormatError) {
             console.warn(`${LOG} ${error.message}`);
+            panel.show({ phase: "failed", accounts: [], failure: failureText(error) });
             tell({
                 type: "session-error",
                 error: error instanceof TokenFormatError ? "token-format" : "not-signed-in",
@@ -52,48 +59,79 @@ async function start(): Promise<void> {
 
 const simplii = createSimpliiClient({ token: () => sessionToken.get() });
 
-/**
- * Lists the accounts (the same read-only call the accounts page makes) and logs one
- * line each: last 4 digits, kind and status. Matching them to the importer's sync plan
- * comes with the Control API (P1.7); until then this shows what a plan can contain.
- */
-async function checkConnection(): Promise<void> {
-    try {
-        const accounts = await fetchAccounts(simplii);
-        console.info(`${LOG} Simplii accounts (${accounts.length}):\n  ${describeAccounts(accounts).join("\n  ")}`);
-        await checkImportBody(accounts);
-    } catch (error) {
-        if (!(error instanceof SimpliiError)) throw error;
-        console.warn(`${LOG} Simplii check failed: ${error.message}`);
-    }
-}
+const SKIP_REASONS: Record<AccountProblemReason, string> = {
+    missing: "not found in Simplii",
+    ambiguous: "more than one account ends in these digits",
+    dormant: "dormant",
+    "no-download": "Simplii offers no download",
+};
 
 /**
- * A read-only check until sync rounds arrive (P1.7): fetches each downloadable account's
- * last 30 days (#24) and builds the import body from them (#69). The body is not sent;
- * only its size is logged, after the checks that keep card and account numbers and the
- * token out of it.
+ * A read-only round without the importer, until sync rounds arrive (P1.7): lists the
+ * accounts, fetches each downloadable account's last 30 days (#24) and builds the import
+ * body (#69), showing each step in the panel. The body is not sent. Throws on any failure.
  */
-async function checkImportBody(accounts: Awaited<ReturnType<typeof fetchAccounts>>): Promise<void> {
-    const { matched } = matchAccounts(accounts, accounts.map((account) => last4Of(account.number)));
+async function checkRound(state: PanelState): Promise<void> {
+    state.phase = "listing";
+    panel.show(state);
+    const accounts = await fetchAccounts(simplii);
+    console.info(`${LOG} Simplii accounts (${accounts.length}):\n  ${describeAccounts(accounts).join("\n  ")}`);
+
+    const { matched, problems } = matchAccounts(accounts, accounts.map((account) => last4Of(account.number)));
     const today = new Date();
     const range = { from: localDay(new Date(today.getTime() - 29 * 86_400_000)), to: localDay(today) };
+    state.phase = "fetching";
+    state.accounts = matched.map((account) => ({ last4: account.last4, state: "waiting" }));
+    state.skipped = problems.map((problem) => ({ last4: problem.last4, reason: SKIP_REASONS[problem.reason] }));
+    state.detail = `Last 30 days, ${range.from} to ${range.to}.`;
+    panel.show(state);
+
     const items: AccountTransactions[] = [];
-    for (const account of matched) {
-        const { transactions } = await fetchTransactions(simplii, account.id, range, "all");
-        items.push({ account, transactions });
+    for (const [i, account] of matched.entries()) {
+        const row = state.accounts[i]!;
+        row.state = "fetching";
+        panel.show(state);
+        try {
+            const { transactions } = await fetchTransactions(simplii, account.id, range, "all");
+            items.push({ account, transactions });
+            row.state = "fetched";
+            row.fetched = transactions.length;
+        } catch (error) {
+            row.state = "failed";
+            throw error;
+        }
+        panel.show(state);
     }
+
+    state.phase = "importing";
+    panel.show(state);
+    const body = buildImportRequest(items, { accountNumbers: accounts.map((account) => account.number), token: sessionToken.get() }, { dryRun: true });
+    const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
     const counts = items.map(({ account, transactions }) => `${account.last4}: ${transactions.length}`).join(", ");
+    console.info(
+        `${LOG} import body for ${range.from} to ${range.to} built, not sent: ${body.accounts.length} accounts (${counts}), ${bytes} bytes; ` +
+            "only allowed fields, no card or account numbers, no token",
+    );
+    state.detail = `Last 30 days, ${range.from} to ${range.to}. Checked and ready; not sent (the importer isn't connected yet).`;
+}
+
+/** Shows a failure in the panel and the console. */
+function showFailure(state: PanelState, error: unknown): void {
+    state.phase = "failed";
+    state.failure = failureText(error);
+    panel.show(state);
+    console.warn(`${LOG} check failed: ${state.failure.problem}`);
+}
+
+/** On page load: the check, without signing out (signing out on every visit would get in the owner's way). */
+async function checkOnLoad(): Promise<void> {
+    const state: PanelState = { phase: "signed-in", accounts: [] };
     try {
-        const body = buildImportRequest(items, { accountNumbers: accounts.map((account) => account.number), token: sessionToken.get() }, { dryRun: true });
-        const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
-        console.info(
-            `${LOG} import body for ${range.from} to ${range.to} built, not sent: ${body.accounts.length} accounts (${counts}), ${bytes} bytes; ` +
-                "only allowed fields, no card or account numbers, no token",
-        );
+        await checkRound(state);
+        state.phase = "done";
+        panel.show(state);
     } catch (error) {
-        if (!(error instanceof ImportBodyError)) throw error;
-        console.warn(`${LOG} import body refused: ${error.message}`);
+        showFailure(state, error);
     }
 }
 
@@ -102,11 +140,16 @@ async function checkImportBody(accounts: Awaited<ReturnType<typeof fetchAccounts
  * token and tells the service worker. A failed sign-out is logged; it never replaces the
  * round's own result.
  */
-function endRound<T>(work: () => Promise<T>) {
+function endRound<T>(state: PanelState, work: () => Promise<T>) {
     return finishRound(work, {
-        endSession: () => simplii.endSession(),
+        endSession: () => {
+            state.phase = "signing-out";
+            panel.show(state);
+            return simplii.endSession();
+        },
         warn: (message) => console.warn(`${LOG} ${message}`),
         afterEnd: (session) => {
+            state.signedOut = session.ended;
             sessionToken.clear();
             tell({ type: "session-ended", ended: session.ended });
         },
@@ -115,8 +158,15 @@ function endRound<T>(work: () => Promise<T>) {
 
 /** Development builds only, until sync rounds arrive (P1.7): a whole round's shape, ending in sign-out. */
 async function testRoundAndSignOut(): Promise<string> {
-    const outcome = await endRound(async () => checkImportBody(await fetchAccounts(simplii)));
-    const result = outcome.ok ? "round done" : `round failed: ${outcome.error instanceof Error ? outcome.error.message : "unknown error"}`;
+    const state: PanelState = { phase: "signed-in", accounts: [] };
+    const outcome = await endRound(state, () => checkRound(state));
+    if (outcome.ok) {
+        state.phase = "done";
+        panel.show(state);
+    } else {
+        showFailure(state, outcome.error);
+    }
+    const result = outcome.ok ? "round done" : "round failed";
     const session = outcome.session.ended ? `signed out (${outcome.session.how})` : "sign-out FAILED";
     console.info(`${LOG} test round: ${result}; ${session}. Reload the page: Simplii should ask you to sign in.`);
     return outcome.session.ended ? "Signed out: reload the page" : "Sign-out failed: see console";
