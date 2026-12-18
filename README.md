@@ -132,11 +132,23 @@ After `npm run build`, the same commands run with `npm start -- <command>` (comp
 | `npm run coverage` | Tests with a coverage report |
 | `npm run lint` / `npm run lint:fix` | ESLint |
 | `npm run typecheck` | TypeScript without emitting files |
-| `npm run build` | Compile to `dist/` |
+| `npm run build` | Compile to `dist/`, then build the extension |
+| `npm run build:extension` | Build only the companion extension into `extension/dist/` |
 | `npm run cli -- <command>` | Run a command once from source (loads `.env`) |
 | `npm run dev -- <command>` | Same, but restarts on file changes |
 
-**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck and tests on the `.nvmrc` Node version; the check must pass before a PR can merge.
+### Companion extension
+
+The extension lives in [extension/](extension/) (Manifest V3, TypeScript, bundled with esbuild). It may call only two hosts: `https://online.simplii.com` and the importer. The importer's address is fixed when the extension is built:
+
+```sh
+npm run build:extension                                          # importer at http://simplii-importer:3000 (the compose network)
+IMPORTER_ORIGIN=http://127.0.0.1:3000 npm run build:extension    # another address
+```
+
+To try it in Chromium: `chrome://extensions` → Developer mode → **Load unpacked** → `extension/dist`. On first install it opens its options page: enter the importer URL and the Control API key (the importer's `api_key` secret). Both are kept in `chrome.storage.local` only. Google Chrome 137+ no longer accepts `--load-extension`, so the browser container uses Chromium.
+
+**Workflow.** Changes go through a pull request into `main`. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, typecheck, tests and the extension build on the `.nvmrc` Node version; the check must pass before a PR can merge.
 
 ## Never commit these
 

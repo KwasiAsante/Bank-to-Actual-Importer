@@ -1,0 +1,41 @@
+// Builds the unpacked extension into extension/dist/.
+//   npm run build:extension
+//   IMPORTER_ORIGIN=http://127.0.0.1:3000 npm run build:extension   (another importer address)
+// Load it in Chromium: chrome://extensions → Developer mode → Load unpacked → extension/dist.
+import { build } from "esbuild";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildManifest, parseImporterOrigin } from "./src/manifest.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const src = join(here, "src");
+const out = join(here, "dist");
+
+const pkg = JSON.parse(await readFile(join(here, "..", "package.json"), "utf8")) as { version: string };
+const importerOrigin = parseImporterOrigin(process.env.IMPORTER_ORIGIN);
+const manifest = buildManifest({ version: pkg.version, importerOrigin });
+
+await rm(out, { recursive: true, force: true });
+await mkdir(out, { recursive: true });
+
+await build({
+    entryPoints: { background: join(src, "background.ts"), options: join(src, "options.ts") },
+    outdir: out,
+    bundle: true, // shared code (e.g. from ../src) is bundled in; the extension can't import from node_modules at runtime
+    format: "esm",
+    platform: "browser",
+    target: "chrome120",
+    sourcemap: true,
+    legalComments: "none",
+    logLevel: "warning",
+    define: {
+        __IMPORTER_ORIGIN__: JSON.stringify(importerOrigin),
+        __EXTENSION_VERSION__: JSON.stringify(manifest.version),
+    },
+});
+
+await copyFile(join(src, "options.html"), join(out, "options.html"));
+await writeFile(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+
+console.log(`Extension ${manifest.version} built in ${out} (importer: ${importerOrigin})`);

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Simplii to Actual importer: settings</title>
+    <style>
+        body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; min-width: 420px; color: #1f2328; }
+        h1 { font-size: 16px; margin: 0 0 12px; }
+        label { display: block; font-weight: 600; margin-top: 12px; }
+        input { box-sizing: border-box; width: 100%; padding: 6px 8px; font: inherit; }
+        .hint { color: #59636e; font-size: 12px; margin: 2px 0 0; }
+        .error { color: #d1242f; font-size: 12px; min-height: 1em; margin: 2px 0 0; }
+        button { margin-top: 16px; padding: 6px 16px; font: inherit; }
+        #status { margin-left: 8px; color: #1a7f37; }
+        footer { margin-top: 16px; color: #59636e; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>Simplii to Actual importer</h1>
+    <form id="settings" novalidate>
+        <label for="importer-url">Importer URL</label>
+        <input id="importer-url" type="url" autocomplete="off" spellcheck="false">
+        <p class="hint">This build may only call <code id="allowed-origin"></code>.</p>
+        <p class="error" id="importer-url-error" role="alert"></p>
+
+        <label for="api-key">Control API key</label>
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false">
+        <p class="hint">The importer's <code>api_key</code> secret. Kept in this browser only.</p>
+        <p class="error" id="api-key-error" role="alert"></p>
+
+        <button type="submit">Save</button><span id="status" role="status"></span>
+    </form>
+    <footer>Version <span id="version"></span></footer>
+    <script src="options.js" type="module"></script>
+</body>
+</html>
