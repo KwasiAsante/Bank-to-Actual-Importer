@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # The browser container: Debian's Chromium on a virtual screen, viewed through noVNC,
 # with the companion extension built in. The owner signs in to Simplii by hand here.
+# A launcher (launcher/launcher.py, #73) opens and closes the browser when the importer
+# asks; while closed, only the launcher runs.
 # Build from the repo root:  docker build -f docker/browser/Dockerfile -t simplii-browser .
 # Spec: Deployment; Recon, Server test, Dec 17, 2026 (from spikes/server-browser/).
 
@@ -30,8 +32,8 @@ RUN apt-get update \
  && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 
 COPY --from=extension /app/extension/dist /opt/simplii-extension
-COPY docker/browser/start.sh /usr/local/bin/start.sh
-RUN chmod 755 /usr/local/bin/start.sh && chmod -R a+rX,go-w /opt/simplii-extension
+COPY docker/browser/launcher/launcher.py /opt/launcher/launcher.py
+RUN chmod 755 /opt/launcher/launcher.py && chmod -R a+rX,go-w /opt/simplii-extension
 
 # Non-root user: Chromium keeps its sandbox, and nothing runs as root.
 RUN useradd --create-home --shell /bin/bash browser \
@@ -40,6 +42,10 @@ COPY --chown=browser:browser docker/browser/fluxbox/ /home/browser/.fluxbox/
 USER browser
 WORKDIR /home/browser
 ENV DISPLAY=:99
-# noVNC only; VNC itself listens inside the container.
-EXPOSE 6080
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/start.sh"]
+# noVNC (only while the browser is open) and the launcher. Neither is published by default:
+# the compose file publishes noVNC on 127.0.0.1 only, and the launcher not at all.
+EXPOSE 6080 7070
+# The launcher needs its key in /run/secrets/launcher_api_key (Docker secret).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s \
+  CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7070/health', timeout=4)"]
+ENTRYPOINT ["/usr/bin/tini", "--", "python3", "/opt/launcher/launcher.py"]

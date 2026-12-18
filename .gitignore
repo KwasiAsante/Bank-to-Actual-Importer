@@ -170,3 +170,6 @@ state/
 actual-data/
 *.sqlite
 *.sqlite-*
+
+# Throwaway launcher key the browser smoke test writes (and deletes)
+.smoke-launcher-key.*
