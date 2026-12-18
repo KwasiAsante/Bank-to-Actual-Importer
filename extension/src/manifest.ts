@@ -4,6 +4,8 @@
  */
 
 export const SIMPLII_MATCH = "https://online.simplii.com/*";
+/** The content script runs only on the accounts app, never on the sign-on page. */
+export const ACCOUNTS_APP_MATCH = "https://online.simplii.com/ebm-resources/public/simplii/online-banking/accounts/*";
 export const DEFAULT_IMPORTER_ORIGIN = "http://simplii-importer:3000";
 
 /**
@@ -46,5 +48,6 @@ export function buildManifest(options: { version: string; importerOrigin: string
         host_permissions: [SIMPLII_MATCH, `${options.importerOrigin}/*`],
         background: { service_worker: "background.js", type: "module" },
         options_ui: { page: "options.html", open_in_tab: false },
+        content_scripts: [{ matches: [ACCOUNTS_APP_MATCH], js: ["content.js"], run_at: "document_idle" }],
     };
 }

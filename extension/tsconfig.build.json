@@ -7,6 +7,6 @@
     "lib": ["es2024"],
     "types": ["node"]
   },
-  "include": ["build.ts", "src/manifest.ts", "src/settings.ts", "src/**/*.test.ts"],
+  "include": ["build.ts", "src/manifest.ts", "src/settings.ts", "src/session-token.ts", "src/messages.ts", "src/**/*.test.ts"],
   "exclude": []
 }
