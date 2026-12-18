@@ -3,8 +3,8 @@
 // sign-in form. It reads and decodes the session token and keeps it here, in memory.
 import type { ContentMessage } from "./messages.js";
 import { isAccountsApp, NotSignedInError, SessionToken, TokenFormatError, waitForSessionToken } from "./session-token.js";
-import { createSimpliiClient, ENDPOINTS, SimpliiError } from "./simplii-client.js";
-import { describeIssues, SimpliiAccountsResponseSchema } from "../../src/shared/simplii-schemas.js";
+import { createSimpliiClient, SimpliiError } from "./simplii-client.js";
+import { describeAccounts, fetchAccounts } from "./accounts.js";
 
 const LOG = "[simplii-importer]";
 
@@ -48,22 +48,17 @@ async function start(): Promise<void> {
 const simplii = createSimpliiClient({ token: () => sessionToken.get() });
 
 /**
- * One read-only call, the same one the accounts page makes, to confirm the token and
- * headers are accepted and the reply has the expected shape. Logs only the status, a
- * count, and (on a mismatch) field paths, never values. Replaced by the account
- * listing in #23.
+ * Lists the accounts (the same read-only call the accounts page makes) and logs one
+ * line each: last 4 digits, kind and status. Matching them to the importer's sync plan
+ * comes with the Control API (P1.7); until then this shows what a plan can contain.
  */
 async function checkConnection(): Promise<void> {
     try {
-        const parsed = SimpliiAccountsResponseSchema.safeParse(await simplii.get(ENDPOINTS.accounts));
-        if (parsed.success) {
-            console.info(`${LOG} Simplii API check: 200, ${parsed.data.accounts.length} accounts, shape as expected`);
-        } else {
-            console.warn(`${LOG} Simplii API check: 200, but the accounts shape changed: ${describeIssues(parsed.error)}`);
-        }
+        const accounts = await fetchAccounts(simplii);
+        console.info(`${LOG} Simplii accounts (${accounts.length}):\n  ${describeAccounts(accounts).join("\n  ")}`);
     } catch (error) {
         if (!(error instanceof SimpliiError)) throw error;
-        console.warn(`${LOG} Simplii API check failed: ${error.message}`);
+        console.warn(`${LOG} Simplii accounts check failed: ${error.message}`);
     }
 }
 
