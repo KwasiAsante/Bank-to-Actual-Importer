@@ -48,7 +48,7 @@ No `content-type` on GET requests. The Dec 13 notes listed `application/vnd.api+
 | Sign in | POST `/ebm-anp/api/v1/json/sessions` | Body `{card, password, profilingId}`, header `WWW-Authenticate: CardAndPassword`. Returned **401** when a code was required, with body `{entitlements: ["CHOOSE_OTVC_CHANNEL"], deliveryChannels: [...], transactionId, segment}`. Returned **403** to every browser started with remote debugging (see Recon update). |
 | Choose code channel | POST `/ebm-anp/api/v2/json/otvcchannel` | `{transactionId, deliveryChannel}`. Channels offered on Dec 16: `SMS`, `PUSH` (approve in the Simplii app), `VOICE`. Email is no longer offered. |
 | Submit code | POST `/ebm-anp/api/v1/json/validateOtvc` | `{transactionId, channelType, otvc}`. |
-| Refresh session | GET `/ebm-anp/api/v1/json/sessions` | Keeps the session alive; sign-out is DELETE on the same path. |
+| Refresh session | GET `/ebm-anp/api/v1/json/sessions` | Keeps the session alive (confirmed Dec 18, 2026; see Session idle test). Returns `{entitlements, clientFeatures, segment, lastSignOn}`, no timeout field. Sign-out is DELETE on the same path. |
 | List accounts | GET `/ebm-ai/api/v2/json/accounts` | Body `{accounts: [...]}`. Fields: `id` (hashed), `number`, `nickname`, `capabilities`, `categorization`, `availableFunds`, `totalPendingAmount`, `balance`, `transit`, `status`, `displayAttributes`, `currency`, `legalEntity`, `openDate`, `details`, `external`. |
 | List transactions | GET `/ebm-ai/api/v1/json/transactions?accountId=&filterBy=range&fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD&limit=100&offset=0&sortAsc=true&sortByField=date` | Body `{transactions: [...], meta: {hasNext}}`; pages of 100. Works from inside the signed-in page (extension content script, Dec 16): 82 chequing transactions for 30 days in one page. |
 | Request QFX/CSV | POST `/ebm-ai/api/v1/json/downloadTransactions` | `{downloadTransaction:{accountId, criteria:"DATE_RANGE", format:"QUICKEN" or "CSV", fromDate, toDate}}` → 201 with `fileUri`. Not used: the JSON API replaces it. |
@@ -110,6 +110,26 @@ The same extension was loaded into Chromium running in a Docker container, with 
 So the whole tool can run on the server beside Actual. What makes Simplii refuse a browser is the remote-control switch, not Linux, a container or a virtual screen. Not yet tested: repeated rounds over several days, and remote access other than an SSH tunnel.
 
 Note for the owner's network: a DNS blocker was refusing `w-profiling.simplii.com`. Sign-in still worked, but blocking the bank's own fraud check can make sign-ins look riskier; allow that host.
+
+### Session idle test, Dec 18, 2026: about 10 minutes, and GET /sessions extends it
+
+A dev-only timer in the extension (#17) waited a set time with no calls to Simplii and no touching of the page, then made one call (GET accounts) to see whether the session was still alive. Chrome on the dev PC, a fresh sign-in for each run.
+
+| Wait | Calls during the wait | Result |
+| --- | --- | --- |
+| 9 min | none | alive |
+| 11 min | none | ended |
+| 14 min | none | ended |
+| 20 min | none | ended |
+| 20 min | GET `/sessions` every 3 min | alive |
+
+- **Idle lifetime: between 9 and 11 minutes**, most likely 10, not the 15 minutes on Simplii's [legal page](https://www.simplii.com/en/legal.html).
+- **An ended session answers 403 `api-precheck-fail`**, not 401: the same code as a bad token. A 403 can mean either.
+- **GET `/sessions` keeps the session alive.** The page's own timer doesn't see it, so the page still shows its dialog at about 10 minutes.
+- **The page has its own timer** and makes no call to Simplii while idle. At about 8 minutes it shows "Need more time? … this page will expire in less than 2 minutes", and at about 10 minutes "You've been gone for a while". It stays on the accounts app until the owner clicks OK, then shows "Your session has timed out" (Result #0003).
+- Not tested: what the sign-out DELETE returns on an ended session.
+
+For the design: a round takes seconds after sign-in, so 10 minutes is enough. The importer must not hold a signed-in session waiting on the owner for more than a few minutes. If a round ever has to wait, the extension can call GET `/sessions` every few minutes.
 
 ## Data formats and transaction IDs
 
@@ -204,7 +224,7 @@ Each run follows the same steps, and any failure stops the run and sends an aler
 
 ### Sync rounds
 
-A **sync round** is one attempt to sign in and import. Only one round runs at a time. In phase 1 the owner starts a round by hand (`sync` command or POST `/rounds`); in phase 2 the importer also starts one on a schedule, every 24 hours by default at a time the owner chooses. Simplii sessions time out after a period of inactivity, so no long-lived session is kept: every round is a fresh sign-in.
+A **sync round** is one attempt to sign in and import. Only one round runs at a time. In phase 1 the owner starts a round by hand (`sync` command or POST `/rounds`); in phase 2 the importer also starts one on a schedule, every 24 hours by default at a time the owner chooses. Simplii sessions time out after about 10 minutes of inactivity (Session idle test), so no long-lived session is kept: every round is a fresh sign-in.
 
 ```mermaid
 stateDiagram-v2
@@ -312,7 +332,8 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 - [ ] Does the chequing `id` stay the same over days and weeks?
 - [ ] What caused the original "more than a week misses transactions" problem? A 6-week range returned all 110 transactions in both QFX and JSON, so look-alike merging in Actual is the leading suspect.
 - [ ] How does the JSON API show pending Visa transactions, and do they change ID when they post?
-- [ ] How long does a session last idle, and does the GET `/sessions` refresh extend it?
+- [ ] What does the sign-out DELETE return once a session has timed out (401, or 403 like other calls)?
+- [x] ~~How long does a session last idle, and does the GET `/sessions` refresh extend it?~~ About 10 minutes (alive at 9, ended at 11); yes, GET `/sessions` every 3 minutes kept one alive for 20 (Session idle test, Dec 18, 2026).
 - [ ] Does the JSON API answer a call made outside the browser (from Node, with the token)? Untested; the design does not depend on it.
 - [ ] Which remote access for the browser view: Tailscale, or DuckDNS with HTTPS and a login?
 - [ ] Which seccomp profile lets Chromium's sandbox start without `unconfined`?
