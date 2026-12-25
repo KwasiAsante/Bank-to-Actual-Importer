@@ -43,6 +43,8 @@ async function start(): Promise<void> {
             addDevButton("Test round and sign out (dev)", 1, testRoundAndSignOut);
             const { addIdleTimerButton } = await import("./dev/idle-timer.js");
             await addIdleTimerButton(simplii, addDevButton, LOG);
+            const { addIdCheckButton } = await import("./dev/id-check-button.js");
+            await addIdCheckButton(simplii, addDevButton, LOG);
         }
     } catch (error) {
         if (error instanceof NotSignedInError || error instanceof TokenFormatError) {
