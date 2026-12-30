@@ -157,12 +157,24 @@ The full field list seen on Dec 16: `id, accountId, date, postedDate, transactio
 
 | Source and account | ID | Stable? |
 | --- | --- | --- |
-| JSON, chequing | `id` | Same on an immediate re-fetch; long-term stability untested |
+| JSON, chequing, savings, line of credit | `id` | **No**: the same on an immediate re-fetch, but every one changed from one day's session to the next (Id check below) |
 | JSON, Visa | `id` | **No**: it is the row index (`"0"`, `"1"`, `"2"`) |
-| JSON, Visa | `fitId` | Looks bank-issued and unique |
+| JSON, Visa | `fitId` | Looks bank-issued and unique; all 15 the same from one day to the next (Id check below) |
 | QFX, chequing | `FITID` | Built as account + date + per-day sequence (`000070667993` `20261102` `00001`), so it can shift if a same-day transaction appears late |
 
-**Decision:** `imported_id` = `simplii:<last 4 of account>:<fitId if present, else id>`. The importer stores these IDs and never derives one from a row's position.
+**Id check, Dec 29 to 30, 2026 (#31).** A dev-only button saved, for every downloadable account, each row's `fitId ?? id` and a hash of its content (date, amounts, running balance, descriptions) for a fixed closed range (Nov 22 to Dec 22). The next day, in a new session, it fetched the same range and matched rows by that hash.
+
+| Account | Rows | Same id | Changed id |
+| --- | --- | --- | --- |
+| Chequing (by `id`) | 93 | 0 | 93 |
+| Savings (by `id`) | 2 | 0 | 2 |
+| Registered savings (by `id`) | 1 | 0 | 1 |
+| Line of credit (by `id`) | 5 | 0 | 5 |
+| Visa (by `fitId`) | 15 | 15 | 0 |
+
+Every row's content matched (0 missing, 0 new), so the transactions were the same and only the deposit and line-of-credit ids moved. Those ids look like signed 32-bit numbers (`-830392344`). Whether they change with each session or each day wasn't tested; either way they can't be used.
+
+**Decision (updated Dec 30, 2026):** when Simplii sends a `fitId` (the Visa), `imported_id` = `simplii:<last 4 of account>:<fitId>`. Accounts without one (chequing, savings, line of credit) can't use `id`; their `imported_id` must be built from the transaction's content (date, amount, descriptions), with a way to tell apart identical transactions on the same day. That design is a follow-up to #31. The importer never derives an id from a row's position.
 
 ## Architecture and tech stack
 
@@ -321,7 +333,7 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 | Code required on many sign-ins | Each run waits on the owner | The owner is signing in anyway; PUSH approval in the Simplii app keeps it quick; measure how often |
 | Simplii changes its pages, token storage or API (for example the `api-precheck` headers) | Run fails | Alert on any unexpected response; endpoints, headers and the token key in one extension module |
 | Chrome restricts unpacked extensions | Extension stops loading | Developer mode "Load unpacked" is Chrome's documented route; watch Chrome release notes |
-| Chequing `id` changes over time | Duplicates in Actual | Test stability across days before relying on it; fall back to amount + date + description hash |
+| Deposit account `id`s change between sessions | Duplicates in Actual | **Happened** (#31): build those accounts' `imported_id` from the transaction's content instead; the Visa keeps its `fitId` |
 | Actual's fuzzy matching merges look-alike transactions (same day, amount, payee) | Missing transactions | A known Actual issue ([#2562](https://github.com/actualbudget/actual/issues/2562)); always send `imported_id`; check balances after import |
 | Electronic access agreement | Liability for losses from credential use | Credentials are never shared with any tool or third party; read-only; owner accepts the remaining risk knowingly (not legal advice) |
 
@@ -329,7 +341,7 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 
 - [ ] How often does Simplii ask for a code when signing in from the same Chrome profile? Test across several days.
 - [ ] Is there a "remember this device" option on the code screen?
-- [ ] Does the chequing `id` stay the same over days and weeks?
+- [x] ~~Does the chequing `id` stay the same over days and weeks?~~ No: all 93 chequing ids (and the savings and line-of-credit ids) changed from one day's session to the next; the Visa's `fitId`s didn't (Id check, Dec 29 to 30, 2026).
 - [ ] What caused the original "more than a week misses transactions" problem? A 6-week range returned all 110 transactions in both QFX and JSON, so look-alike merging in Actual is the leading suspect.
 - [ ] How does the JSON API show pending Visa transactions, and do they change ID when they post?
 - [ ] What does the sign-out DELETE return once a session has timed out (401, or 403 like other calls)?
