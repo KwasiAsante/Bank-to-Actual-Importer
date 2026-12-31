@@ -3,7 +3,9 @@
  * Visa transaction, and what changes when it posts?
  *
  * Each check reads the Visa's last 10 days as Simplii sends them (no schema drops or
- * fails anything first), keeps per row the fields #32 asks about, and compares them with
+ * fails anything first) twice: as the importer asks (no `ccTransactionState`) and as
+ * Simplii's own page asks (`ccTransactionState=both`, which includes pending rows; seen
+ * Dec 31, 2026). It keeps per row of the second the fields #32 asks about, compares them with
  * the previous check: a pending row is looked for again by `id`, by `fitId` and by
  * amount. Ids are shown masked to their last 4 digits; whether two are equal is worked
  * out from the full values, which stay in this browser's storage only.
@@ -34,7 +36,10 @@ export interface PendingRow {
 export interface PendingCheck {
     takenAt: number;
     range: { from: string; to: string };
+    /** Rows from the page's call (`ccTransactionState=both`). */
     rows: PendingRow[];
+    /** The importer's call (no `ccTransactionState`): how many rows, and how many pending. */
+    importerCall?: { rows: number; pending: number };
 }
 
 const IMPORTER_FIELDS = ["id", "fitId", "date", "postedDate", "debit", "credit", "transactionDescription", "descriptionLine1", "descriptionLine2", "descriptionLine3", "transactionType", "pendingIndicator"];
@@ -101,7 +106,8 @@ export function describeCheck(checks: readonly PendingCheck[]): { label: string;
     const pending = now.rows.filter(isPending);
     const recent = now.rows.filter((r) => !isPending(r)).slice(-5);
     const lines = [
-        `check ${checks.length} at ${new Date(now.takenAt).toLocaleString("en-CA")}, ${now.range.from} to ${now.range.to}: ${now.rows.length} rows, ${pending.length} pending`,
+        `check ${checks.length} at ${new Date(now.takenAt).toLocaleString("en-CA")}, ${now.range.from} to ${now.range.to}: ${now.rows.length} rows, ${pending.length} pending (with ccTransactionState=both)`,
+        ...(now.importerCall ? [`the importer's call (no ccTransactionState): ${now.importerCall.rows} rows, ${now.importerCall.pending} pending`] : []),
         ...(pending.length > 0 ? ["pending rows:", ...pending.map((r) => `  ${describeRow(r)}`)] : ["no pending rows"]),
         `latest posted rows (up to 5):`,
         ...recent.map((r) => `  ${describeRow(r)}`),

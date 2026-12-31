@@ -29,24 +29,30 @@ export async function addPendingCheckButton(simplii: SimpliiClient, addButton: A
 
         const today = new Date();
         const range = { from: day(new Date(today.getTime() - DAYS * 86_400_000)), to: day(today) };
-        let raw: unknown[] = [];
-        try {
-            const reply = (await simplii.get(ENDPOINTS.transactions, {
-                accountId: card.id,
-                filterBy: "range",
-                fromDate: range.from,
-                toDate: range.to,
-                limit: 100,
-                offset: 0,
-                sortAsc: true,
-                sortByField: "date",
-            })) as { transactions?: unknown };
-            raw = Array.isArray(reply.transactions) ? reply.transactions : [];
-        } catch (error) {
-            if (!isNoTransactions(error)) throw error;
-        }
+        const fetchRows = async (extra: Record<string, string>): Promise<unknown[]> => {
+            try {
+                const reply = (await simplii.get(ENDPOINTS.transactions, {
+                    accountId: card.id,
+                    filterBy: "range",
+                    fromDate: range.from,
+                    toDate: range.to,
+                    limit: 100,
+                    offset: 0,
+                    sortAsc: true,
+                    sortByField: "date",
+                    ...extra,
+                })) as { transactions?: unknown };
+                return Array.isArray(reply.transactions) ? reply.transactions : [];
+            } catch (error) {
+                if (isNoTransactions(error)) return [];
+                throw error;
+            }
+        };
+        const importerRows = (await fetchRows({})).map(toPendingRow);
+        const pageRows = (await fetchRows({ ccTransactionState: "both" })).map(toPendingRow);
+        const importerCall = { rows: importerRows.length, pending: importerRows.filter((r) => r.pendingIndicator !== false).length };
 
-        const checks = [...(await load()), { takenAt: Date.now(), range, rows: raw.map(toPendingRow) }].slice(-MAX_CHECKS);
+        const checks = [...(await load()), { takenAt: Date.now(), range, rows: pageRows, importerCall }].slice(-MAX_CHECKS);
         await chrome.storage.local.set({ [PENDING_CHECK_KEY]: checks });
         const { label, lines } = describeCheck(checks);
         console.info(`${log} pending check, Visa ${last4Of(card.number)}:\n${lines.join("\n")}`);

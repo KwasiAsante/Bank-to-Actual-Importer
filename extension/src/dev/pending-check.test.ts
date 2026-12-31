@@ -58,6 +58,11 @@ describe("describeCheck", () => {
         expect(text).toMatch(/same amount now: -\$5\.00 .*pending false .*fitId ###########7777/);
     });
 
+    it("shows what the importer's call returned, when recorded", () => {
+        const withCall = { ...check(1, [posted]), importerCall: { rows: 1, pending: 0 } };
+        expect(describeCheck([withCall]).lines[1]).toBe("the importer's call (no ccTransactionState): 1 rows, 0 pending");
+    });
+
     it("says when the previous check had nothing pending", () => {
         expect(describeCheck([check(1, [posted]), check(2, [posted])]).lines.join("\n")).toContain("it had no pending rows");
     });
