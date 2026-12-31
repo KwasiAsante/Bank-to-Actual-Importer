@@ -2,36 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type ImportTransaction, SimpliiTransactionsResponseSchema } from "../shared/simplii-schemas.js";
-import { amountCents, contentHash, contentIds, HASH_LENGTH, postedDay } from "./content-id.js";
+import { contentHash, contentIds, HASH_LENGTH } from "./content-id.js";
+import { sampleRow as row } from "./sample-row.js";
 
-const row = (over: Partial<ImportTransaction> = {}): ImportTransaction => ({
-    id: "693331237",
-    fitId: null,
-    date: "2026-12-03T00:00:00-05:00",
-    postedDate: "2026-12-03T00:00:00-05:00",
-    debit: 30.75,
-    credit: null,
-    runningBalance: 9768.72,
-    transactionDescription: "POS PURCHASE TIM HORTONS 7625",
-    descriptionLine1: "POS PURCHASE",
-    descriptionLine2: "TIM HORTONS 7625",
-    descriptionLine3: null,
-    transactionType: "POS",
-    pendingIndicator: false,
-    ...over,
-});
-
-describe("postedDay", () => {
-    it("reads the day from Simplii's text, whatever the offset", () => {
-        expect(postedDay(row())).toBe("2026-12-03");
-        // Late evening in the bank's time zone is already the next day in UTC: still the 3rd.
-        expect(postedDay(row({ postedDate: "2026-12-03T23:30:00-05:00" }))).toBe("2026-12-03");
-    });
-
-    it("refuses a row without a posted date (pending)", () => {
-        expect(() => postedDay(row({ postedDate: null }))).toThrow(/pending/);
-    });
-
+describe("contentHash", () => {
     it("doesn't depend on the machine's time zone", () => {
         const saved = process.env.TZ;
         const hashes = ["UTC", "America/Toronto", "Pacific/Kiritimati", "Pacific/Pago_Pago"].map((zone) => {
@@ -42,23 +16,7 @@ describe("postedDay", () => {
         else process.env.TZ = saved;
         expect(new Set(hashes).size).toBe(1);
     });
-});
 
-describe("amountCents", () => {
-    it("is credit − debit in whole cents", () => {
-        expect(amountCents({ debit: 30.75, credit: null })).toBe(-3075);
-        expect(amountCents({ debit: null, credit: 1200 })).toBe(120_000);
-        expect(amountCents({ debit: 0.1, credit: 0.2 })).toBe(10);
-        expect(amountCents({ debit: null, credit: null })).toBe(0);
-    });
-
-    it("rounds away float noise", () => {
-        expect(amountCents({ debit: 19.99, credit: null })).toBe(-1999);
-        expect(amountCents({ debit: null, credit: 1.005 + 0.000_000_1 })).toBe(101);
-    });
-});
-
-describe("contentHash", () => {
     it("is HASH_LENGTH hex characters", () => {
         expect(contentHash(row())).toMatch(new RegExp(`^[0-9a-f]{${HASH_LENGTH}}$`));
     });

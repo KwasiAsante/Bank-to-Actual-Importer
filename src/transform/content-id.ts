@@ -15,28 +15,13 @@
  */
 import { createHash } from "node:crypto";
 import type { ImportTransaction } from "../shared/simplii-schemas.js";
+import { amountCents, postedDay } from "./transaction.js";
 
 /** The fields the content id reads. */
 export type ContentFields = Pick<ImportTransaction, "postedDate" | "debit" | "credit" | "transactionDescription" | "descriptionLine1" | "descriptionLine2" | "descriptionLine3">;
 
 /** Hex characters kept from the SHA-256 digest: 64 bits. */
 export const HASH_LENGTH = 16;
-
-/**
- * The bank's posted day, `YYYY-MM-DD`, read from the text Simplii sends
- * (`2026-12-03T00:00:00-05:00` → `2026-12-03`). Not converted to another time zone, so
- * the machine's time zone can't change it.
- * @throws RangeError when there is no posted date (a pending row: skip those first, #29).
- */
-export function postedDay(t: Pick<ContentFields, "postedDate">): string {
-    if (!t.postedDate) throw new RangeError("a transaction without a posted date (pending) has no content id");
-    return t.postedDate.slice(0, 10);
-}
-
-/** credit − debit in whole cents; a missing side counts as 0. */
-export function amountCents(t: Pick<ContentFields, "debit" | "credit">): number {
-    return Math.round((t.credit ?? 0) * 100) - Math.round((t.debit ?? 0) * 100);
-}
 
 const text = (value: string | null | undefined) => (value ?? "").trim();
 
