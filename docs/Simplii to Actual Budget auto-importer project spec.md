@@ -330,7 +330,7 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 | Bot detection (Akamai, ThreatMetrix) | Sign-in refused (403) | **Happened Dec 16 to every remote-controlled browser.** Sign-in is always by hand in a normal browser with no remote-control switch; accepted in the server's container Dec 17; fallback to Chrome on a PC |
 | Browser view exposed to the internet | Someone else reaches a signed-in bank session | Remote access needs its own login and TLS, runs only during a round; VNC never leaves the container |
 | Owner misses the round | No import that day | Skipped rounds lose nothing; the next round catches up; the dead-man's switch alerts after 48 hours |
-| Code required on many sign-ins | Each run waits on the owner | The owner is signing in anyway; PUSH approval in the Simplii app keeps it quick; measure how often |
+| Code required on many sign-ins | Each run waits on the owner | Measured (#16): no code on 6 sign-ins over 7 days with the container's saved profile. If one is asked, PUSH approval in the Simplii app keeps it quick |
 | Simplii changes its pages, token storage or API (for example the `api-precheck` headers) | Run fails | Alert on any unexpected response; endpoints, headers and the token key in one extension module |
 | Chrome restricts unpacked extensions | Extension stops loading | Developer mode "Load unpacked" is Chrome's documented route; watch Chrome release notes |
 | Deposit account `id`s change between sessions | Duplicates in Actual | **Happened** (#31): build those accounts' `imported_id` from the transaction's content instead; the Visa keeps its `fitId` |
@@ -339,8 +339,8 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 
 ### Open questions
 
-- [ ] How often does Simplii ask for a code when signing in from the same Chrome profile? Test across several days.
-- [ ] Is there a "remember this device" option on the code screen?
+- [x] ~~How often does Simplii ask for a code when signing in from the same Chrome profile?~~ Not once in 6 sign-ins from the server's container with its saved profile, Dec 22 to 29, 2026 (#16). Each went straight to the accounts page.
+- [ ] Is there a "remember this device" option on the code screen? Still unknown: no code screen appeared in #16. Check the next time a code is asked.
 - [x] ~~Does the chequing `id` stay the same over days and weeks?~~ No: all 93 chequing ids (and the savings and line-of-credit ids) changed from one day's session to the next; the Visa's `fitId`s didn't (Id check, Dec 29 to 30, 2026).
 - [ ] What caused the original "more than a week misses transactions" problem? A 6-week range returned all 110 transactions in both QFX and JSON, so look-alike merging in Actual is the leading suspect.
 - [ ] How does the JSON API show pending Visa transactions, and do they change ID when they post?
@@ -349,7 +349,7 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 - [ ] Does the JSON API answer a call made outside the browser (from Node, with the token)? Untested; the design does not depend on it.
 - [ ] Which remote access for the browser view: Tailscale, or DuckDNS with HTTPS and a login?
 - [ ] Which seccomp profile lets Chromium's sandbox start without `unconfined`?
-- [ ] Does the container's browser profile keep being accepted, and stop asking for codes, over several days?
+- [x] ~~Does the container's browser profile keep being accepted, and stop asking for codes, over several days?~~ Yes, over 7 days (#16). Keep the `browser-profile` volume: `docker compose down -v` deletes it, and a new profile will likely be asked for a code again.
 - [x] ~~Can the browser run on the server?~~ Yes: Chromium in a container, viewed through noVNC (Server test, Dec 17, 2026).
 - [x] ~~Can a script sign in?~~ No: Simplii refuses any remote-controlled browser (Recon update, Dec 16, 2026).
 
