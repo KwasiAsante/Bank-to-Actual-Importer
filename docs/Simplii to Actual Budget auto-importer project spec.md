@@ -240,7 +240,7 @@ Each run follows the same steps, and any failure stops the run and sends an aler
 5. **Windows** (worked out by the importer): from = (latest imported date for that account in Actual) − 7 days of overlap, or the configured start date on the first run; to = today. Cap at 13 months back.
 6. **Fetch transactions** from the JSON API, paging by 100 until `meta.hasNext` is false. Split the range by the run's `chunk` setting: `weekly` (7-day windows, the default) or `all` (whole range at once), so the two can be compared when transactions go missing.
 7. **Send** each account's transactions to the importer with POST `/imports`, keeping only the fields in the Data formats table (never `creditCardNumber`), plus Simplii's account balance for the check in step 10 and its account type (`subCategory`), which tells the importer which account is a credit card.
-8. **Transform** each posted transaction into an Actual transaction (see Data formats), with `cleared: true`.
+8. **Transform** each posted transaction into an Actual transaction (see Data formats), with `cleared: true`. The date is the `YYYY-MM-DD` part of `postedDate` as Simplii sends it, never converted to another time zone; the amount is credit − debit, each side rounded to whole cents (`src/transform/transaction.ts`).
 9. **Import** with `@actual-app/api` `importTransactions(accountId, txns)`: it skips any `imported_id` already present and runs Actual's rules.
 10. **Verify:** compare Simplii's balance with the Actual account balance. A mismatch triggers a warning alert with both figures.
 11. **Record** the run (time, counts added/updated, status) and send a success heartbeat. The extension shows the result in a small panel on the Simplii page.

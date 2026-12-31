@@ -1,26 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type ImportTransaction, SimpliiTransactionsResponseSchema } from "../shared/simplii-schemas.js";
+import { SimpliiTransactionsResponseSchema } from "../shared/simplii-schemas.js";
 import { contentHash } from "./content-id.js";
 import { CREDIT_CARD, importedIds, ImportedIdError } from "./imported-id.js";
+import { sampleRow as row } from "./sample-row.js";
 
-const row = (over: Partial<ImportTransaction> = {}): ImportTransaction => ({
-    id: "693331237",
-    fitId: null,
-    date: "2026-12-03T00:00:00-05:00",
-    postedDate: "2026-12-03T00:00:00-05:00",
-    debit: 30.75,
-    credit: null,
-    runningBalance: 9768.72,
-    transactionDescription: "POS PURCHASE TIM HORTONS 7625",
-    descriptionLine1: "POS PURCHASE",
-    descriptionLine2: "TIM HORTONS 7625",
-    descriptionLine3: null,
-    transactionType: "POS",
-    pendingIndicator: false,
-    ...over,
-});
 
 const chequing = { last4: "7993", subCategory: "CHEQUING" };
 const visa = { last4: "1234", subCategory: CREDIT_CARD };
