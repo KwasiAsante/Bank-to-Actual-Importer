@@ -10,6 +10,18 @@ describe("toPayeeAndNotes", () => {
         expect(toPayeeAndNotes(row())).toEqual({ payee_name: "TIM HORTONS 7625", notes: "POS PURCHASE TIM HORTONS 7625" });
     });
 
+    it.each([
+        ["POS REFUND", "SHOPPERS DRUG MART"],
+        ["INTERAC E-TRANSFER RECEIVE", "JANE DOE"],
+        ["INTERAC E-TRANSFER SEND", "JOHN SMITH"],
+    ])("takes line 2 after %s", (line1, line2) => {
+        expect(toPayeeAndNotes(row({ descriptionLine1: line1, descriptionLine2: line2 })).payee_name).toBe(line2);
+    });
+
+    it("takes line 1 for a cheque or bill payment, whose line 2 is blank", () => {
+        expect(toPayeeAndNotes(row({ descriptionLine1: "HYDRO ONE", descriptionLine2: " ", descriptionLine3: " " })).payee_name).toBe("HYDRO ONE");
+    });
+
     it("takes the payee from line 1 otherwise (the Visa: the merchant)", () => {
         expect(toPayeeAndNotes(row({ descriptionLine1: "AMAZON.CA", descriptionLine2: "WWW.AMAZON.CA", transactionDescription: "AMAZON.CA WWW.AMAZON.CA" }))).toEqual({
             payee_name: "AMAZON.CA",
@@ -18,7 +30,8 @@ describe("toPayeeAndNotes", () => {
     });
 
     it("keeps line 1 when line 1 is generic but line 2 is blank", () => {
-        expect(toPayeeAndNotes(row({ descriptionLine2: "  " })).payee_name).toBe("POS PURCHASE");
+        expect(toPayeeAndNotes(row({ descriptionLine2: " " })).payee_name).toBe("POS PURCHASE");
+        expect(toPayeeAndNotes(row({ descriptionLine2: "" })).payee_name).toBe("POS PURCHASE");
         expect(toPayeeAndNotes(row({ descriptionLine2: null })).payee_name).toBe("POS PURCHASE");
     });
 

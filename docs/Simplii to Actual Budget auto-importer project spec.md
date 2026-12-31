@@ -143,11 +143,13 @@ The JSON transactions API is the only data source: it returned exactly the same 
 | `fitId` | `"202633406877590"` (Visa); `null` (chequing) | `imported_id` for the Visa |
 | `date`, `postedDate` | `2026-12-03T00:00:00-05:00` | `date` = `postedDate` (Visa `date` can be a day earlier); the posted day is part of the content id |
 | `debit`, `credit` | `30.75`, `null` | `amount` = credit − debit, in cents; part of the content id |
-| `descriptionLine1/2/3` | `POS PURCHASE`, `TIM HORTONS 7625` | `payee_name` from line 2 when line 1 is a generic type, else line 1; part of the content id |
+| `descriptionLine1/2/3` | `POS PURCHASE`, `TIM HORTONS 7625` | `payee_name` from line 2 when line 1 is a generic type, else line 1 (see below); part of the content id |
 | `transactionDescription` | full text | `notes`; part of the content id |
 | `transactionType` | `POS`, `XFR`, `PAY` | rules and transfer detection |
 | `pendingIndicator` | `false` | skip `true` (v1) |
 | `runningBalance` | `9768.72` | balance check after import |
+
+**Payee (#27).** Line 1 is either the payee or a generic type with the payee on line 2. The generic types, found on the owner's chequing account for Oct 2 to Dec 31, 2026 (each repeats across rows with different line 2s), are `POS PURCHASE`, `POS REFUND`, `INTERAC E-TRANSFER RECEIVE` and `INTERAC E-TRANSFER SEND` (`GENERIC_LINE1` in `src/transform/payee.ts`). Cheques, deposits, bill payments, interest and service charges have only line 1; other transfers have line 1 and sometimes line 2. On the Visa, line 1 is the merchant and line 2 other text, so line 1 is the payee. A blank line comes as `" "` on deposit accounts and `""` on the Visa; every text is trimmed. If line 1 is generic but line 2 is blank, line 1 is the payee.
 
 The full field list seen on Dec 16: `id, accountId, date, postedDate, transactionDescription, debit, credit, runningBalance, transactionType, transactionTypeDescription, transactionLocation, recurringPayIndicator, isDisputable, showChequeImage, showRunningBalance, billableIndicator, units, unitPrice, paymentMethod, merchantCategoryId, merchantClass, customCategoryId, fitId, pendingIndicator, creditCardNumber, hasCleansedMerchantInfo, descriptionLine1, descriptionLine2, descriptionLine3, swpRedemptionStatus, swpRedemptionAmountPoints, swpRedemptionAmountDollars, serviceChargeBreakdown, transactionTags, interacInfo, offerDetails, merchantClassCode, countryCode, creditCardTransactionId`. **`creditCardNumber` must never leave the extension**: the extension sends only the fields in the table above.
 
