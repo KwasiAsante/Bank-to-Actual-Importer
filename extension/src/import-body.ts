@@ -110,6 +110,7 @@ export function buildImportRequest(items: readonly AccountTransactions[], secret
             if (account.balance === null) throw new ImportBodyError(`account ${account.last4} has no balance from Simplii`);
             return {
                 last4: account.last4,
+                subCategory: account.subCategory,
                 balance: account.balance,
                 transactions: transactions.map((transaction) => toImportTransaction(transaction, numbers)),
             };

@@ -191,7 +191,9 @@ hash        = first 16 hex characters of SHA-256 of
 - **Whole days only:** the ids are numbered over one account's whole fetch, never one window at a time. The windows in step 5 and the weekly split in step 6 start and end on whole days, and for these accounts `date` equals `postedDate` in every sample (Dec 2026), so whichever of the two Simplii's range filter reads, a fetch holds every row of each day in it.
 - **Known edge:** if one of two identical same-day transactions is reversed and disappears from Simplii, the other one's number can shift from `#1` to `#0`, or the reverse. This is rare, and Actual's own duplicate matching is a second check.
 
-Code: `src/transform/content-id.ts`. The importer never derives an id from a row's position.
+**Building the id (#28):** for each row of one account's fetch, `fitId` when it has one, else the content id. A credit card (`subCategory` `CREDIT_CARD`) must have a `fitId` on every row: one without stops that account's import rather than fall back to a content id, which would import the card's history again. The content ids are numbered over the rows without a `fitId`. If two rows get the same id, the account's import stops.
+
+Code: `src/transform/content-id.ts` and `src/transform/imported-id.ts`. The importer never derives an id from a row's position.
 
 ## Architecture and tech stack
 
@@ -237,7 +239,7 @@ Each run follows the same steps, and any failure stops the run and sends an aler
 4. **List accounts** with GET `/ebm-ai/api/v2/json/accounts` and match them to the plan by last 4 digits.
 5. **Windows** (worked out by the importer): from = (latest imported date for that account in Actual) − 7 days of overlap, or the configured start date on the first run; to = today. Cap at 13 months back.
 6. **Fetch transactions** from the JSON API, paging by 100 until `meta.hasNext` is false. Split the range by the run's `chunk` setting: `weekly` (7-day windows, the default) or `all` (whole range at once), so the two can be compared when transactions go missing.
-7. **Send** each account's transactions to the importer with POST `/imports`, keeping only the fields in the Data formats table (never `creditCardNumber`), plus Simplii's account balance for the check in step 10.
+7. **Send** each account's transactions to the importer with POST `/imports`, keeping only the fields in the Data formats table (never `creditCardNumber`), plus Simplii's account balance for the check in step 10 and its account type (`subCategory`), which tells the importer which account is a credit card.
 8. **Transform** each posted transaction into an Actual transaction (see Data formats), with `cleared: true`.
 9. **Import** with `@actual-app/api` `importTransactions(accountId, txns)`: it skips any `imported_id` already present and runs Actual's rules.
 10. **Verify:** compare Simplii's balance with the Actual account balance. A mismatch triggers a warning alert with both figures.
@@ -402,7 +404,7 @@ A small HTTP API in the importer gives the extension and the owner control over 
 
 | Field | Values | Default |
 | --- | --- | --- |
-| `accounts` | per account: last 4 digits, Simplii balance, and the transactions (fields from the Data formats table only) | — |
+| `accounts` | per account: last 4 digits, Simplii's account type (`subCategory`: `CHEQUING`, `SAVINGS`, `CREDIT_CARD`…), Simplii balance, and the transactions (fields from the Data formats table only) | — |
 | `dryRun` | `true`: match against Actual, change nothing | `false` |
 
 ### Rules

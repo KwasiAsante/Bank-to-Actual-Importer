@@ -124,7 +124,7 @@ describe("SimpliiTransactionsResponseSchema", () => {
 
 describe("ImportRequestSchema", () => {
     const parsedTxns = SimpliiTransactionsResponseSchema.parse({ transactions: [chequingTxn, visaTxn], meta: { hasNext: false } }).transactions;
-    const body = { accounts: [{ last4: "1234", balance: 9768.72, transactions: parsedTxns }] };
+    const body = { accounts: [{ last4: "1234", subCategory: "CHEQUING", balance: 9768.72, transactions: parsedTxns }] };
 
     it("accepts transactions as the Simplii schema parses them, and defaults dryRun to false", () => {
         expect(ImportRequestSchema.parse(body)).toEqual({ ...body, dryRun: false });
@@ -147,6 +147,13 @@ describe("ImportRequestSchema", () => {
         expect(ImportRequestSchema.safeParse({ accounts: [{ ...body.accounts[0], last4: "00001234" }] }).success).toBe(false);
         expect(ImportRequestSchema.safeParse({ accounts: [] }).success).toBe(false);
         expect(ImportRequestSchema.safeParse({ accounts: [body.accounts[0], body.accounts[0]] }).success).toBe(false);
+    });
+
+    it("needs the account's subCategory", () => {
+        const withoutType: Record<string, unknown> = { ...body.accounts[0] };
+        delete withoutType.subCategory;
+        expect(ImportRequestSchema.safeParse({ accounts: [withoutType] }).success).toBe(false);
+        expect(ImportRequestSchema.safeParse({ accounts: [{ ...withoutType, subCategory: "" }] }).success).toBe(false);
     });
 });
 
