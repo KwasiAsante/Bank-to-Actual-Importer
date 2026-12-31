@@ -106,6 +106,11 @@ export const IMPORT_TRANSACTION_FIELDS = Object.keys(ImportTransactionSchema.sha
 export const ImportAccountSchema = z.strictObject({
     /** Accounts are identified by their last 4 digits only. */
     last4: z.string().regex(/^\d{4}$/, "must be exactly 4 digits"),
+    /**
+     * Simplii's `categorization.subCategory` (CHEQUING, SAVINGS, CREDIT_CARD…). A credit
+     * card's rows must all have a `fitId` for `imported_id` (#28).
+     */
+    subCategory: SimpliiAccountSchema.shape.categorization.shape.subCategory.min(1),
     /** Simplii's balance for the account, in dollars, for the balance check. */
     balance: z.number().finite(),
     transactions: z.array(ImportTransactionSchema),

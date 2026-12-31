@@ -74,7 +74,7 @@ describe("buildImportRequest", () => {
             ["0001", 1234.56, 20],
             ["0005", -321.09, fixtureRows.length - 20],
         ]);
-        expect(Object.keys(body.accounts[0]!).sort()).toEqual(["balance", "last4", "transactions"]);
+        expect(Object.keys(body.accounts[0]!).sort()).toEqual(["balance", "last4", "subCategory", "transactions"]);
     });
 
     it("never puts creditCardNumber, a full account number, the account id or the token in the request", () => {
