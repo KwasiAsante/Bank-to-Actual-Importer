@@ -45,6 +45,8 @@ async function start(): Promise<void> {
             await addIdleTimerButton(simplii, addDevButton, LOG);
             const { addIdCheckButton } = await import("./dev/id-check-button.js");
             await addIdCheckButton(simplii, addDevButton, LOG);
+            const { addLineTypesButton } = await import("./dev/line-types-button.js");
+            addLineTypesButton(simplii, addDevButton, LOG);
         }
     } catch (error) {
         if (error instanceof NotSignedInError || error instanceof TokenFormatError) {
