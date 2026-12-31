@@ -139,12 +139,12 @@ The JSON transactions API is the only data source: it returned exactly the same 
 
 | Field | Example | Use in Actual |
 | --- | --- | --- |
-| `id` | `"693331237"`, `"-830392344"` | `imported_id` for deposit accounts |
+| `id` | `"693331237"`, `"-830392344"` | None: it changes between sessions (#31), so `imported_id` never reads it |
 | `fitId` | `"202633406877590"` (Visa); `null` (chequing) | `imported_id` for the Visa |
-| `date`, `postedDate` | `2026-12-03T00:00:00-05:00` | `date` = `postedDate` (Visa `date` can be a day earlier) |
-| `debit`, `credit` | `30.75`, `null` | `amount` = credit − debit, in cents |
-| `descriptionLine1/2/3` | `POS PURCHASE`, `TIM HORTONS 7625` | `payee_name` from line 2 when line 1 is a generic type, else line 1 |
-| `transactionDescription` | full text | `notes` |
+| `date`, `postedDate` | `2026-12-03T00:00:00-05:00` | `date` = `postedDate` (Visa `date` can be a day earlier); the posted day is part of the content id |
+| `debit`, `credit` | `30.75`, `null` | `amount` = credit − debit, in cents; part of the content id |
+| `descriptionLine1/2/3` | `POS PURCHASE`, `TIM HORTONS 7625` | `payee_name` from line 2 when line 1 is a generic type, else line 1; part of the content id |
+| `transactionDescription` | full text | `notes`; part of the content id |
 | `transactionType` | `POS`, `XFR`, `PAY` | rules and transfer detection |
 | `pendingIndicator` | `false` | skip `true` (v1) |
 | `runningBalance` | `9768.72` | balance check after import |
@@ -174,7 +174,24 @@ The full field list seen on Dec 16: `id, accountId, date, postedDate, transactio
 
 Every row's content matched (0 missing, 0 new), so the transactions were the same and only the deposit and line-of-credit ids moved. Those ids look like signed 32-bit numbers (`-830392344`). Whether they change with each session or each day wasn't tested; either way they can't be used.
 
-**Decision (updated Dec 30, 2026):** when Simplii sends a `fitId` (the Visa), `imported_id` = `simplii:<last 4 of account>:<fitId>`. Accounts without one (chequing, savings, line of credit) can't use `id`; their `imported_id` must be built from the transaction's content (date, amount, descriptions), with a way to tell apart identical transactions on the same day. That design is a follow-up to #31. The importer never derives an id from a row's position.
+**Decision (updated Dec 30, 2026):** when Simplii sends a `fitId` (the Visa), `imported_id` = `simplii:<last 4 of account>:<fitId>`. Accounts without one (chequing, savings, line of credit) can't use `id`; their `imported_id` is built from the transaction's content (#101):
+
+```text
+imported_id = simplii:<last 4 of account>:<hash>#<n>
+hash        = first 16 hex characters of SHA-256 of
+              JSON.stringify([posted day, amount in cents, transactionDescription,
+                              descriptionLine1, descriptionLine2, descriptionLine3])
+```
+
+- **Posted day:** the `YYYY-MM-DD` part of `postedDate` as Simplii sends it, which is the bank's own day; it is never converted to another time zone. A row without a `postedDate` (pending) has no content id; pending rows are skipped first (#29).
+- **Amount:** credit − debit in whole cents, a missing side counted as 0.
+- **Descriptions:** trimmed; null and empty are the same.
+- **`n`:** 0, 1, 2… across rows with the same hash (so the same day), in the order Simplii returns them. Identical rows are interchangeable, so which one gets `#0` doesn't matter. When a twin first shows up in a later fetch, the first row keeps `#0` and the new one gets `#1`.
+- **Left out:** the running balance (a late transaction with an earlier date shifts the running balance of every row after it, which would change their ids and import them again), the row `id`, and the row's position in a page.
+- **Whole days only:** the ids are numbered over one account's whole fetch, never one window at a time. The windows in step 5 and the weekly split in step 6 start and end on whole days, and for these accounts `date` equals `postedDate` in every sample (Dec 2026), so whichever of the two Simplii's range filter reads, a fetch holds every row of each day in it.
+- **Known edge:** if one of two identical same-day transactions is reversed and disappears from Simplii, the other one's number can shift from `#1` to `#0`, or the reverse. This is rare, and Actual's own duplicate matching is a second check.
+
+Code: `src/transform/content-id.ts`. The importer never derives an id from a row's position.
 
 ## Architecture and tech stack
 
@@ -333,7 +350,7 @@ The largest risks are Simplii changing its web app, and how often sign-in needs 
 | Code required on many sign-ins | Each run waits on the owner | Measured (#16): no code on 6 sign-ins over 7 days with the container's saved profile. If one is asked, PUSH approval in the Simplii app keeps it quick |
 | Simplii changes its pages, token storage or API (for example the `api-precheck` headers) | Run fails | Alert on any unexpected response; endpoints, headers and the token key in one extension module |
 | Chrome restricts unpacked extensions | Extension stops loading | Developer mode "Load unpacked" is Chrome's documented route; watch Chrome release notes |
-| Deposit account `id`s change between sessions | Duplicates in Actual | **Happened** (#31): build those accounts' `imported_id` from the transaction's content instead; the Visa keeps its `fitId` |
+| Deposit account `id`s change between sessions | Duplicates in Actual | **Happened** (#31): those accounts' `imported_id` is built from the transaction's content (#101); the Visa keeps its `fitId` |
 | Actual's fuzzy matching merges look-alike transactions (same day, amount, payee) | Missing transactions | A known Actual issue ([#2562](https://github.com/actualbudget/actual/issues/2562)); always send `imported_id`; check balances after import |
 | Electronic access agreement | Liability for losses from credential use | Credentials are never shared with any tool or third party; read-only; owner accepts the remaining risk knowingly (not legal advice) |
 
